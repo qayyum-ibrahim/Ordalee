@@ -10,7 +10,6 @@ export interface IUser extends Document {
   emailVerificationExpires?: Date;
   passwordResetToken?: string;
   passwordResetExpires?: Date;
-  refreshTokenHash?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,7 +28,6 @@ const userSchema = new Schema<IUser>(
     emailVerificationExpires: { type: Date, select: false },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
-    refreshTokenHash: { type: String, select: false },
   },
   // Indexes are built by ensureUserIndexes() at startup, which first removes
   // the old email index that did not allow accounts without an email.

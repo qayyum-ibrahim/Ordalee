@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
-import bcrypt from 'bcrypt';
 import { User, IUser } from './models/User.model';
 import { hashPassword, comparePassword } from '../../shared/utils/password';
 import { normalizePhone } from '../../shared/utils/phone';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../shared/utils/token';
+import { REFRESH_TOKEN_LIFETIME_MS } from '../../shared/utils/token';
+import { createSession, endAllSessions, endSession, refreshSession } from './services/sessions';
 import { sendSuccess, sendError } from '../../shared/utils/response';
 import { AuthenticatedRequest } from './middleware/requireAuth';
 import { generateVerificationToken, hashToken } from './utils/verificationToken';
@@ -15,7 +15,7 @@ const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax' as const,
-  maxAge: 30 * 24 * 60 * 60 * 1000,
+  maxAge: REFRESH_TOKEN_LIFETIME_MS,
   path: '/api/v1/auth',
 };
 
@@ -35,11 +35,7 @@ function toUserFilter(identifier: string): { email: string } | { phone: string }
 }
 
 async function startSession(res: Response, user: IUser): Promise<string> {
-  const accessToken = signAccessToken({ userId: user._id.toString() });
-  const refreshToken = signRefreshToken({ userId: user._id.toString() });
-  user.refreshTokenHash = await hashPassword(refreshToken);
-  await user.save();
-
+  const { accessToken, refreshToken } = await createSession(user._id.toString());
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
   return accessToken;
 }
@@ -148,39 +144,16 @@ export async function refresh(req: Request, res: Response) {
   const token = req.cookies?.[REFRESH_COOKIE_NAME];
   if (!token) return sendError(res, 'NO_REFRESH_TOKEN', 'No refresh token provided.', 401);
 
-  let payload;
-  try {
-    payload = verifyRefreshToken(token);
-  } catch {
-    return sendError(res, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired.', 401);
-  }
+  const result = await refreshSession(token);
+  if (!result) return sendError(res, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired.', 401);
 
-  const user = await User.findById(payload.userId).select('+refreshTokenHash');
-  if (!user?.refreshTokenHash || !(await bcrypt.compare(token, user.refreshTokenHash))) {
-    return sendError(res, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired.', 401);
-  }
-
-  // Rotate on every refresh — a leaked-but-unused old token stops working
-  // the instant the legitimate client refreshes.
-  const newAccessToken = signAccessToken({ userId: user._id.toString() });
-  const newRefreshToken = signRefreshToken({ userId: user._id.toString() });
-  user.refreshTokenHash = await hashPassword(newRefreshToken);
-  await user.save();
-
-  res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, REFRESH_COOKIE_OPTIONS);
-  return sendSuccess(res, { accessToken: newAccessToken }, 'Token refreshed.');
+  if (result.refreshToken) res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, REFRESH_COOKIE_OPTIONS);
+  return sendSuccess(res, { accessToken: result.accessToken }, 'Token refreshed.');
 }
 
 export async function logout(req: Request, res: Response) {
   const token = req.cookies?.[REFRESH_COOKIE_NAME];
-  if (token) {
-    try {
-      const { userId } = verifyRefreshToken(token);
-      await User.findByIdAndUpdate(userId, { $unset: { refreshTokenHash: 1 } });
-    } catch {
-      // Already invalid/expired — nothing to revoke.
-    }
-  }
+  if (token) await endSession(token);
   res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/v1/auth' });
   return sendSuccess(res, null, 'Logged out.');
 }
@@ -283,10 +256,9 @@ export async function resetPassword(req: Request, res: Response) {
   user.passwordHash = await hashPassword(newPassword);
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
-  // The password just changed — invalidate any existing session so a
-  // refresh token issued before the reset stops working immediately.
-  user.refreshTokenHash = undefined;
   await user.save();
+  // The password just changed, so log out every device.
+  await endAllSessions(user._id.toString());
 
   return sendSuccess(res, null, 'Password updated. You can now log in.');
 }
