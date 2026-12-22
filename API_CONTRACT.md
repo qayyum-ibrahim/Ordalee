@@ -6,13 +6,19 @@ All responses follow the EB's envelope:
   Error:   { "success": false, "error": { "code": "...", "message": "..." } }
 
 ## Auth
-POST   /auth/register          { email, password }
+POST   /auth/register          { phone, password } -> { accessToken } (logs in straight away, refresh token set as httpOnly cookie)
+                               { email, password } still works for older installed copies of the app
 POST   /auth/verify-email      { token }
-POST   /auth/login             { email, password } -> { accessToken } (refresh token set as httpOnly cookie)
+POST   /auth/login             { identifier, password } (identifier = phone or email) -> { accessToken } (refresh token set as httpOnly cookie)
 POST   /auth/refresh           (cookie) -> { accessToken }
 POST   /auth/logout
-POST   /auth/forgot-password   { email }
+POST   /auth/forgot-password   { identifier } (sends a link only if the account has an email)
 POST   /auth/reset-password    { token, newPassword }
+GET    /auth/me                -> { userId, phone?, email?, emailVerified }
+PATCH  /auth/phone             { phone, password } (add or change the login number)
+
+Phone numbers are stored as +<country code><number>. A number with no country
+code is treated as Nigerian. Numbers are not verified yet.
 
 ## Business
 POST   /businesses             { name, phone, email?, address?, currency?, receiptPrefix?, taxPercentage? }

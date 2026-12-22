@@ -1,12 +1,20 @@
-import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { Router, Request } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import {
   register, login, refresh, logout, getCurrentUser,
-  verifyEmail, resendVerification, forgotPassword, resetPassword,
+  verifyEmail, resendVerification, forgotPassword, resetPassword, updatePhone,
 } from './auth.controller';
 import { requireAuth } from './middleware/requireAuth';
+import { normalizePhone } from '../../shared/utils/phone';
 
-// Scoped by email, not IP — this is what actually protects against
+// Same key however a number is typed, so 0803... and +234803... share a limit.
+function accountKey(req: Request): string {
+  const value: unknown = req.body?.identifier ?? req.body?.phone ?? req.body?.email;
+  if (typeof value === 'string' && value.trim()) return normalizePhone(value) ?? value.trim().toLowerCase();
+  return ipKeyGenerator(req.ip ?? 'unknown');
+}
+
+// Scoped by phone or email, not IP — this is what actually protects against
 // repeated attempts on one account without punishing everyone who
 // happens to share a NAT'd IP with that account's owner.
 const credentialLimiter = rateLimit({
@@ -14,7 +22,7 @@ const credentialLimiter = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => (req.body?.email || req.ip || 'unknown').toLowerCase(),
+  keyGenerator: accountKey,
   message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait a few minutes and try again.' } },
 });
 
@@ -39,5 +47,6 @@ router.post('/reset-password', credentialLimiter, resetPassword);
 router.post('/refresh', refreshLimiter, refresh);
 router.post('/logout', refreshLimiter, logout);
 router.get('/me', requireAuth, getCurrentUser);
+router.patch('/phone', requireAuth, credentialLimiter, updatePhone);
 
 export default router;

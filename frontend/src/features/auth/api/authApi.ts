@@ -6,7 +6,8 @@ interface AccessTokenResponse {
 
 export interface CurrentUser {
   userId: string;
-  email: string;
+  phone?: string;
+  email?: string;
   emailVerified: boolean;
 }
 
@@ -15,13 +16,13 @@ export async function getCurrentUserRequest(): Promise<CurrentUser> {
   return data.data;
 }
 
-export async function loginRequest(email: string, password: string) {
-  const { data } = await apiClient.post<AccessTokenResponse>('/auth/login', { email, password });
+export async function loginRequest(identifier: string, password: string) {
+  const { data } = await apiClient.post<AccessTokenResponse>('/auth/login', { identifier, password });
   return data.data;
 }
 
-export async function registerRequest(email: string, password: string) {
-  const { data } = await apiClient.post('/auth/register', { email, password });
+export async function registerRequest(phone: string, password: string) {
+  const { data } = await apiClient.post<AccessTokenResponse>('/auth/register', { phone, password });
   return data.data;
 }
 
@@ -42,11 +43,15 @@ export async function resendVerificationRequest(email: string) {
   const { data } = await apiClient.post('/auth/resend-verification', { email });
   return data;
 }
-export async function forgotPasswordRequest(email: string) {
-  const { data } = await apiClient.post('/auth/forgot-password', { email });
+export async function forgotPasswordRequest(identifier: string) {
+  const { data } = await apiClient.post('/auth/forgot-password', { identifier });
   return data;
 }
 export async function resetPasswordRequest(token: string, newPassword: string) {
   const { data } = await apiClient.post('/auth/reset-password', { token, newPassword });
   return data;
+}
+export async function updatePhoneRequest(phone: string, password: string) {
+  const { data } = await apiClient.patch<{ data: { phone: string } }>('/auth/phone', { phone, password });
+  return data.data;
 }

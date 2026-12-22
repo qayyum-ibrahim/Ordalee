@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import { User } from './models/User.model';
+import { User, IUser } from './models/User.model';
 import { hashPassword, comparePassword } from '../../shared/utils/password';
+import { normalizePhone } from '../../shared/utils/phone';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../shared/utils/token';
 import { sendSuccess, sendError } from '../../shared/utils/response';
 import { AuthenticatedRequest } from './middleware/requireAuth';
@@ -17,15 +18,63 @@ const REFRESH_COOKIE_OPTIONS = {
   maxAge: 30 * 24 * 60 * 60 * 1000,
   path: '/api/v1/auth',
 };
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-export async function register(req: Request, res: Response) {
-  const { email, password } = req.body as { email?: string; password?: string };
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: number }).code === 11000;
+}
 
-  if (!email || !isValidEmail(email)) return sendError(res, 'VALIDATION_ERROR', 'A valid email is required.');
-  if (!password || password.length < 8) return sendError(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters.');
+// Turns whatever was typed in the "phone or email" box into a user lookup.
+function toUserFilter(identifier: string): { email: string } | { phone: string } | null {
+  if (identifier.includes('@')) return { email: identifier.trim().toLowerCase() };
+  const phone = normalizePhone(identifier);
+  return phone ? { phone } : null;
+}
+
+async function startSession(res: Response, user: IUser): Promise<string> {
+  const accessToken = signAccessToken({ userId: user._id.toString() });
+  const refreshToken = signRefreshToken({ userId: user._id.toString() });
+  user.refreshTokenHash = await hashPassword(refreshToken);
+  await user.save();
+
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
+  return accessToken;
+}
+
+export async function register(req: Request, res: Response) {
+  const { phone, email, password } = req.body as { phone?: unknown; email?: unknown; password?: unknown };
+
+  // Older installed copies of the app still send an email here.
+  if (phone === undefined && email !== undefined) return registerWithEmail(req, res);
+
+  const normalizedPhone = typeof phone === 'string' ? normalizePhone(phone) : null;
+  if (!normalizedPhone) return sendError(res, 'VALIDATION_ERROR', 'Enter a valid phone number, like 0803 123 4567.');
+  if (typeof password !== 'string' || password.length < 8) return sendError(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters.');
+
+  const phoneTaken = () => sendError(res, 'PHONE_TAKEN', 'An account with this phone number already exists. Log in instead.', 409);
+  if (await User.findOne({ phone: normalizedPhone })) return phoneTaken();
+
+  let user: IUser;
+  try {
+    user = await User.create({ phone: normalizedPhone, passwordHash: await hashPassword(password) });
+  } catch (error) {
+    // Two sign ups with the same number at the same moment.
+    if (isDuplicateKeyError(error)) return phoneTaken();
+    throw error;
+  }
+
+  const accessToken = await startSession(res, user);
+  return sendSuccess(res, { accessToken }, 'Account created.', 201);
+}
+
+async function registerWithEmail(req: Request, res: Response) {
+  const { email, password } = req.body as { email?: unknown; password?: unknown };
+
+  if (typeof email !== 'string' || !isValidEmail(email)) return sendError(res, 'VALIDATION_ERROR', 'A valid email is required.');
+  if (typeof password !== 'string' || password.length < 8) return sendError(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters.');
   if (await User.findOne({ email })) return sendError(res, 'EMAIL_TAKEN', 'An account with this email already exists.', 409);
 
   const passwordHash = await hashPassword(password);
@@ -39,7 +88,7 @@ export async function register(req: Request, res: Response) {
   });
 
   try {
-    await sendVerificationEmail(user.email, rawToken);
+    await sendVerificationEmail(user.email!, rawToken);
   } catch (error) {
     // The account is already created and the token is already saved —
     // "Resend" on the check-email screen will still work even if this
@@ -52,25 +101,47 @@ export async function register(req: Request, res: Response) {
 }
 
 export async function login(req: Request, res: Response) {
-  const { email, password } = req.body as { email?: string; password?: string };
-  if (!email || !password) {
-    return sendError(res, 'VALIDATION_ERROR', 'Email and password are required.');
+  // `email` is what older installed copies of the app send.
+  const { password } = req.body as { password?: unknown };
+  const identifier: unknown = req.body.identifier ?? req.body.email;
+  if (typeof identifier !== 'string' || !identifier.trim() || typeof password !== 'string' || !password) {
+    return sendError(res, 'VALIDATION_ERROR', 'Phone number or email, and password, are required.');
   }
 
-  const user = await User.findOne({ email }).select('+passwordHash');
+  const filter = toUserFilter(identifier);
+  const user = filter && (await User.findOne(filter).select('+passwordHash'));
   if (!user || !(await comparePassword(password, user.passwordHash))) {
-    return sendError(res, 'INVALID_CREDENTIALS', 'Incorrect email or password.', 401);
+    return sendError(res, 'INVALID_CREDENTIALS', 'Incorrect phone number, email or password.', 401);
   }
-if (!user.emailVerified) {
+  // Accounts with a phone number don't depend on their email being verified.
+  if (!user.phone && !user.emailVerified) {
     return sendError(res, 'EMAIL_NOT_VERIFIED', 'Please verify your email before logging in.', 403);
   }
-  const accessToken = signAccessToken({ userId: user.id });
-  const refreshToken = signRefreshToken({ userId: user.id });
-  user.refreshTokenHash = await hashPassword(refreshToken);
-  await user.save();
 
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
+  const accessToken = await startSession(res, user);
   return sendSuccess(res, { accessToken }, 'Logged in.');
+}
+
+// Lets someone who signed up with an email add (or change) the number they
+// log in with. Asks for the password because it changes how to get in.
+export async function updatePhone(req: AuthenticatedRequest, res: Response) {
+  const { phone, password } = req.body as { phone?: unknown; password?: unknown };
+  const normalizedPhone = typeof phone === 'string' ? normalizePhone(phone) : null;
+  if (!normalizedPhone) return sendError(res, 'VALIDATION_ERROR', 'Enter a valid phone number, like 0803 123 4567.');
+  if (typeof password !== 'string' || !password) return sendError(res, 'VALIDATION_ERROR', 'Enter your password to save this number.');
+
+  const user = await User.findById(req.userId).select('+passwordHash');
+  if (!user) return sendError(res, 'NOT_FOUND', 'User not found.', 404);
+  if (!(await comparePassword(password, user.passwordHash))) return sendError(res, 'WRONG_PASSWORD', 'That password is not correct.', 400);
+
+  user.phone = normalizedPhone;
+  try {
+    await user.save();
+  } catch (error) {
+    if (isDuplicateKeyError(error)) return sendError(res, 'PHONE_TAKEN', 'Another account already uses this phone number.', 409);
+    throw error;
+  }
+  return sendSuccess(res, { phone: user.phone }, 'Phone number saved.');
 }
 
 export async function refresh(req: Request, res: Response) {
@@ -91,8 +162,8 @@ export async function refresh(req: Request, res: Response) {
 
   // Rotate on every refresh — a leaked-but-unused old token stops working
   // the instant the legitimate client refreshes.
-  const newAccessToken = signAccessToken({ userId: user.id });
-  const newRefreshToken = signRefreshToken({ userId: user.id });
+  const newAccessToken = signAccessToken({ userId: user._id.toString() });
+  const newRefreshToken = signRefreshToken({ userId: user._id.toString() });
   user.refreshTokenHash = await hashPassword(newRefreshToken);
   await user.save();
 
@@ -119,6 +190,7 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response) {
   if (!user) return sendError(res, 'NOT_FOUND', 'User not found.', 404);
   return sendSuccess(res, {
     userId: user._id.toString(),
+    phone: user.phone,
     email: user.email,
     emailVerified: user.emailVerified,
   });
@@ -144,8 +216,8 @@ export async function verifyEmail(req: Request, res: Response) {
 }
 
 export async function resendVerification(req: Request, res: Response) {
-  const { email } = req.body as { email?: string };
-  if (!email) return sendError(res, 'VALIDATION_ERROR', 'Email is required.');
+  const { email } = req.body as { email?: unknown };
+  if (typeof email !== 'string' || !email) return sendError(res, 'VALIDATION_ERROR', 'Email is required.');
 
   const user = await User.findOne({ email });
   if (!user || user.emailVerified) {
@@ -160,7 +232,7 @@ export async function resendVerification(req: Request, res: Response) {
   await user.save();
 
   try {
-    await sendVerificationEmail(user.email, rawToken);
+    await sendVerificationEmail(user.email!, rawToken);
   } catch (error) {
     console.error('Failed to resend verification email:', error);
   }
@@ -169,11 +241,16 @@ export async function resendVerification(req: Request, res: Response) {
 }
 
 export async function forgotPassword(req: Request, res: Response) {
-  const { email } = req.body as { email?: string };
-  if (!email) return sendError(res, 'VALIDATION_ERROR', 'Email is required.');
+  const identifier: unknown = req.body.identifier ?? req.body.email;
+  if (typeof identifier !== 'string' || !identifier.trim()) {
+    return sendError(res, 'VALIDATION_ERROR', 'Phone number or email is required.');
+  }
 
-  const user = await User.findOne({ email });
-  if (user) {
+  const filter = toUserFilter(identifier);
+  const user = filter && (await User.findOne(filter));
+  // Phone-only accounts have nowhere to send a link. Support handles those
+  // with `npm run reset-link`.
+  if (user?.email) {
     const { rawToken, hashedToken, expiresAt } = generateVerificationToken(60 * 60 * 1000);
     user.passwordResetToken = hashedToken;
     user.passwordResetExpires = expiresAt;
@@ -188,13 +265,13 @@ export async function forgotPassword(req: Request, res: Response) {
   // Always this exact response, account or not — confirming "no account
   // with that email" to an anonymous caller is a real information leak,
   // useful to an attacker building a target list for credential stuffing.
-  return sendSuccess(res, null, "If an account exists for this email, we've sent a password reset link.");
+  return sendSuccess(res, null, "If this account has an email, we've sent a password reset link.");
 }
 
 export async function resetPassword(req: Request, res: Response) {
-  const { token, newPassword } = req.body as { token?: string; newPassword?: string };
-  if (!token) return sendError(res, 'VALIDATION_ERROR', 'Reset token is required.');
-  if (!newPassword || newPassword.length < 8) return sendError(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters.');
+  const { token, newPassword } = req.body as { token?: unknown; newPassword?: unknown };
+  if (typeof token !== 'string' || !token) return sendError(res, 'VALIDATION_ERROR', 'Reset token is required.');
+  if (typeof newPassword !== 'string' || newPassword.length < 8) return sendError(res, 'VALIDATION_ERROR', 'Password must be at least 8 characters.');
 
   const user = await User.findOne({
     passwordResetToken: hashToken(token),

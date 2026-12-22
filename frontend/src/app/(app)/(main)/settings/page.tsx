@@ -11,6 +11,7 @@ import { useAuthStore } from '@/features/auth/store/authStore';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { BusinessForm } from '@/features/business/components/BusinessForm';
 import { LogoUpload } from '@/features/business/components/LogoUpload';
+import { LoginPhoneCard } from '@/features/auth/components/LoginPhoneCard';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -67,6 +68,8 @@ export default function SettingsPage() {
         {updateMutation.isSuccess && <p className="mt-4 text-sm text-green-600">Saved.</p>}
         {updateMutation.isError && <p className="mt-4 text-sm text-red-600">{getApiErrorMessage(updateMutation.error)}</p>}
       </Card>
+
+      <LoginPhoneCard />
 
       <Card elevation="sm" className="mt-6 p-5">
         <h2 className="mb-1 text-sm font-medium text-muted-foreground">Account</h2>

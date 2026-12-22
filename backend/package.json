@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "start": "tsx src/index.ts",
-    "dev": "npx tsx watch src/index.ts"
+    "dev": "npx tsx watch src/index.ts",
+    "reset-link": "tsx src/scripts/resetLink.ts"
   },
   "keywords": [],
   "author": "",

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 interface BusinessFormProps {
   initialValues?: Business;
   defaultEmail?: string;
+  defaultPhone?: string;
   onSubmit: (input: BusinessInput) => void;
   isPending: boolean;
   submitLabel: string;
@@ -17,9 +18,9 @@ interface BusinessFormProps {
 
 const CURRENCIES = ['NGN', 'GHS', 'KES', 'ZAR', 'USD'];
 
-export function BusinessForm({ initialValues, defaultEmail, onSubmit, isPending, submitLabel }: BusinessFormProps) {
+export function BusinessForm({ initialValues, defaultEmail, defaultPhone, onSubmit, isPending, submitLabel }: BusinessFormProps) {
   const [name, setName] = useState(initialValues?.name ?? '');
-  const [phone, setPhone] = useState(initialValues?.phone ?? '');
+  const [phone, setPhone] = useState(initialValues?.phone ?? defaultPhone ?? '');
   const [email, setEmail] = useState(initialValues?.email ?? defaultEmail ?? '');
   const [address, setAddress] = useState(initialValues?.address ?? '');
   const [currency, setCurrency] = useState(initialValues?.currency ?? 'NGN');
@@ -49,7 +50,7 @@ export function BusinessForm({ initialValues, defaultEmail, onSubmit, isPending,
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label>Phone number *</Label>
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
         <div className="space-y-1.5">
           <Label>Email</Label>
