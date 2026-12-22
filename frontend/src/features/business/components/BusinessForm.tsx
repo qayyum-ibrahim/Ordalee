@@ -43,45 +43,45 @@ export function BusinessForm({ initialValues, defaultEmail, defaultPhone, onSubm
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1.5">
-        <Label>Business name *</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+        <Label htmlFor="businessName">Business name</Label>
+        <Input id="businessName" value={name} onChange={(e) => setName(e.target.value)} required />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
         <div className="space-y-1.5">
-          <Label>Phone number *</Label>
-          <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <Label htmlFor="businessPhone">Phone number</Label>
+          <Input id="businessPhone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
         <div className="space-y-1.5">
-          <Label>Email</Label>
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Label htmlFor="businessEmail">Email (optional)</Label>
+          <Input id="businessEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Address</Label>
-        <Input value={address} onChange={(e) => setAddress(e.target.value)} />
+        <Label htmlFor="businessAddress">Address (optional)</Label>
+        <Input id="businessAddress" value={address} onChange={(e) => setAddress(e.target.value)} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label>Currency</Label>
+          <Label htmlFor="currency">Currency</Label>
           <Select value={currency} onValueChange={(val) => setCurrency(val ?? 'NGN')}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="currency" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {CURRENCIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Receipt prefix</Label>
-          <Input value={receiptPrefix} onChange={(e) => setReceiptPrefix(e.target.value)} />
+          <Label htmlFor="receiptPrefix">Receipt prefix</Label>
+          <Input id="receiptPrefix" value={receiptPrefix} onChange={(e) => setReceiptPrefix(e.target.value)} />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Tax percentage (optional)</Label>
-        <Input type="number" min="0" max="100" step="0.1" value={taxPercentage}
+        <Label htmlFor="taxPercentage">Tax percentage (optional)</Label>
+        <Input id="taxPercentage" type="number" min="0" max="100" step="0.1" value={taxPercentage}
           onChange={(e) => setTaxPercentage(e.target.value)} />
       </div>
 

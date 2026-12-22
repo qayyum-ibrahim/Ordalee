@@ -2,17 +2,12 @@ import { cn } from '@/lib/utils';
 import { HTMLAttributes } from 'react';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  elevation?: 'sm' | 'md' | 'lg';
+  // `lift` is for the card that overlaps a hero.
+  elevation?: 'card' | 'lift';
 }
 
-const ELEVATION = {
-  sm: 'shadow-[var(--shadow-sm)]',
-  md: 'shadow-[var(--shadow-md)]',
-  lg: 'shadow-[var(--shadow-lg)]',
-};
+const ELEVATION = { card: 'shadow-(--shadow-card)', lift: 'shadow-(--shadow-lift)' };
 
-export function Card({ elevation = 'sm', className, ...props }: CardProps) {
-  return (
-    <div className={cn('rounded-xl border border-border bg-card', ELEVATION[elevation], className)} {...props} />
-  );
+export function Card({ elevation = 'card', className, ...props }: CardProps) {
+  return <div className={cn('rounded-2xl bg-card', ELEVATION[elevation], className)} {...props} />;
 }

@@ -29,6 +29,7 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
 
     await offlineDb.pendingReceipts.delete(clientReceiptId);
     queryClient.invalidateQueries({ queryKey: ['receipts', business._id] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
     window.dispatchEvent(new CustomEvent('receipt-synced', { detail: { clientReceiptId, receipt: synced } }));
   } catch (error) {
     const attempts = pending.attempts + 1;

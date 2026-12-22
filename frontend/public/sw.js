@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ordalee-v1';
+const CACHE_NAME = 'ordalee-v2';
 const STATIC_ASSET_PATTERNS = [/\/_next\/static\//, /\.(?:png|jpg|jpeg|svg|webp|ico)$/];
 
 self.addEventListener('install', () => self.skipWaiting());

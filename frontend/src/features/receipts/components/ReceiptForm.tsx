@@ -4,12 +4,13 @@ import { useState, useMemo, FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ChipGroup } from '@/components/ui/chip';
+import { FitMoney, Money } from '@/components/ui/money';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { calculateTotals } from '../utils/calculateTotals';
-import { formatMinor } from '@/lib/utils/money';
+import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import { CreateReceiptInput, DiscountType, PaymentMethod } from '../api/receiptsApi';
 
 interface ItemRow {
@@ -30,11 +31,9 @@ function emptyRow(): ItemRow {
   return { localId: crypto.randomUUID(), name: '', quantity: '1', unitPriceMajor: '' };
 }
 
-const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'pos', label: 'POS' },
-  { value: 'other', label: 'Other' },
+const DISCOUNT_TYPES: { value: DiscountType; label: string }[] = [
+  { value: 'flat', label: 'Amount' },
+  { value: 'percentage', label: 'Percent' },
 ];
 
 export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: ReceiptFormProps) {
@@ -43,6 +42,7 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
   const [discountType, setDiscountType] = useState<DiscountType | 'none'>('none');
   const [discountValue, setDiscountValue] = useState('');
   const [notes, setNotes] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
 
   function updateRow(localId: string, patch: Partial<ItemRow>) {
@@ -99,93 +99,104 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
   }
 
   return (
-    <form onSubmit={handleSubmit} className="md:grid md:grid-cols-[1fr_320px] md:items-start md:gap-6">
-      <div className="space-y-6">
+    <form onSubmit={handleSubmit} className="md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-8">
+      <div className="space-y-6 pb-32 md:pb-0">
         <div className="space-y-1.5">
           <Label htmlFor="customerName">Customer name (optional)</Label>
-          <Input id="customerName" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+          <Input id="customerName" autoComplete="off" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
         </div>
 
-        <div className="space-y-3">
-          <Label>Items *</Label>
-          {rows.map((row, i) => (
-            <Card key={row.localId} elevation="sm" className="animate-fade-in-up space-y-2 p-3"
-              style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}>
-              <div className="flex items-center gap-2">
-                <Input className="flex-1" placeholder="Item name" value={row.name}
-                  onChange={(e) => updateRow(row.localId, { name: e.target.value })} />
-                <Button type="button" variant="ghost" size="icon" aria-label="Remove item"
-                  onClick={() => removeRow(row.localId)} disabled={rows.length === 1}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Input type="number" min="1" placeholder="Qty" value={row.quantity}
-                  onChange={(e) => updateRow(row.localId, { quantity: e.target.value })} />
-                <Input type="number" min="0" step="0.01" placeholder="Price" value={row.unitPriceMajor}
-                  onChange={(e) => updateRow(row.localId, { unitPriceMajor: e.target.value })} />
-              </div>
-            </Card>
-          ))}
-          <Button type="button" variant="outline" className="w-full" onClick={addRow}>+ Add item</Button>
-        </div>
+        <fieldset>
+          <legend className="label-caps mb-2 text-muted-foreground">Items</legend>
+          <div className="space-y-3">
+            {rows.map((row, i) => (
+              <Card key={row.localId} className="p-4">
+                <div className="flex items-end gap-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label htmlFor={`name-${row.localId}`}>{rows.length > 1 ? `Item ${i + 1}` : 'Item name'}</Label>
+                    <Input id={`name-${row.localId}`} autoComplete="off" value={row.name}
+                      onChange={(e) => updateRow(row.localId, { name: e.target.value })} />
+                  </div>
+                  {rows.length > 1 && (
+                    <Button type="button" variant="ghost" size="icon" className="-mr-2 text-muted-foreground" aria-label={`Remove item ${i + 1}`}
+                      onClick={() => removeRow(row.localId)}>
+                      <X className="h-5 w-5" />
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-[1fr_2fr] gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`qty-${row.localId}`}>Quantity</Label>
+                    <Input id={`qty-${row.localId}`} type="number" inputMode="numeric" min="1" value={row.quantity}
+                      // Typing 2 should replace the 1, not make 12.
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => updateRow(row.localId, { quantity: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`price-${row.localId}`}>Price each</Label>
+                    <Input id={`price-${row.localId}`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={row.unitPriceMajor}
+                      onChange={(e) => updateRow(row.localId, { unitPriceMajor: e.target.value })} />
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+          <Button type="button" variant="outline" className="mt-3 w-full" onClick={addRow}><Plus className="h-5 w-5" />Add item</Button>
+        </fieldset>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label>Discount</Label>
-            <Select value={discountType} onValueChange={(v) => setDiscountType(v as DiscountType | 'none')}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="flat">Flat amount</SelectItem>
-                <SelectItem value="percentage">Percentage</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Payment method</Label>
-            <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAYMENT_METHODS.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+        <div>
+          <p className="label-caps mb-2 text-muted-foreground">Paid by</p>
+          <ChipGroup label="Paid by" options={PAYMENT_METHODS} value={paymentMethod} onChange={setPaymentMethod} />
         </div>
 
         {discountType !== 'none' && (
-          <div className="space-y-1.5">
-            <Label>{discountType === 'flat' ? 'Discount amount' : 'Discount percent'}</Label>
-            <Input type="number" min="0" step={discountType === 'flat' ? '0.01' : '1'} value={discountValue}
-              onChange={(e) => setDiscountValue(e.target.value)} />
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="label-caps text-muted-foreground">Discount</p>
+              <Button type="button" variant="ghost" className="-mr-3 px-3 text-sm text-primary"
+                onClick={() => { setDiscountType('none'); setDiscountValue(''); }}>Remove</Button>
+            </div>
+            <ChipGroup label="Discount type" options={DISCOUNT_TYPES} value={discountType}
+              onChange={(value) => { setDiscountType(value); setDiscountValue(''); }} />
+            <Input type="number" inputMode="decimal" min="0" max={discountType === 'percentage' ? 100 : undefined} step={discountType === 'flat' ? '0.01' : '1'}
+              aria-label={discountType === 'flat' ? 'Discount amount' : 'Discount percent'} placeholder={discountType === 'flat' ? '0.00' : '10'}
+              className="mt-3" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} />
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="notes">Notes (optional)</Label>
-          <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
+        {showNotes && (
+          <div className="space-y-1.5">
+            <Label htmlFor="notes">Note</Label>
+            <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        )}
 
-        <Button type="submit" disabled={!canSubmit} className="w-full md:hidden">
-          {isPending ? 'Saving…' : 'Save receipt'}
-        </Button>
+        {(discountType === 'none' || !showNotes) && (
+          <div className="-ml-3 flex flex-wrap">
+            {discountType === 'none' && <Button type="button" variant="ghost" className="px-3 text-primary" onClick={() => setDiscountType('flat')}>+ Add discount</Button>}
+            {!showNotes && <Button type="button" variant="ghost" className="px-3 text-primary" onClick={() => setShowNotes(true)}>+ Add note</Button>}
+          </div>
+        )}
       </div>
 
-      <Card elevation="md" className="mt-6 space-y-1 p-4 text-sm md:sticky md:top-8 md:mt-0">
-        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-money">{formatMinor(totals.subtotalMinor, currency)}</span></div>
-        {totals.discountAmountMinor > 0 && (
-          <div className="flex justify-between text-muted-foreground"><span>Discount</span><span className="font-money">-{formatMinor(totals.discountAmountMinor, currency)}</span></div>
+      <div className="footer-safe-bottom fixed inset-x-0 bottom-0 z-30 rounded-t-2xl bg-card px-5 pt-4 shadow-[0_-8px_24px_rgba(40,62,120,0.08)] md:sticky md:top-8 md:rounded-2xl md:pt-5 md:shadow-(--shadow-lift)">
+        {(totals.discountAmountMinor > 0 || taxPercentage > 0) && (
+          <dl className="mb-2 space-y-0.5 text-sm text-muted-foreground">
+            <div className="flex justify-between"><dt>Subtotal</dt><dd><Money minor={totals.subtotalMinor} currency={currency} className="font-medium" /></dd></div>
+            {totals.discountAmountMinor > 0 && (
+              <div className="flex justify-between"><dt>Discount</dt><dd>−<Money minor={totals.discountAmountMinor} currency={currency} className="font-medium" /></dd></div>
+            )}
+            {taxPercentage > 0 && (
+              <div className="flex justify-between"><dt>Tax ({taxPercentage}%)</dt><dd><Money minor={totals.taxAmountMinor} currency={currency} className="font-medium" /></dd></div>
+            )}
+          </dl>
         )}
-        {taxPercentage > 0 && (
-          <div className="flex justify-between text-muted-foreground"><span>Tax ({taxPercentage}%)</span><span className="font-money">{formatMinor(totals.taxAmountMinor, currency)}</span></div>
-        )}
-        <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-          <span>Total</span><span className="font-money">{formatMinor(totals.totalMinor, currency)}</span>
+        <div className="mb-3 flex items-end justify-between gap-4">
+          <span className="label-caps pb-1.5 text-muted-foreground">Total</span>
+          <div className="min-w-0 flex-1 text-right"><FitMoney minor={totals.totalMinor} currency={currency} maxRem={1.625} /></div>
         </div>
-        <Button type="submit" disabled={!canSubmit} className="mt-3 hidden w-full md:flex">
-          {isPending ? 'Saving…' : 'Save receipt'}
-        </Button>
-      </Card>
+        <Button type="submit" disabled={!canSubmit} className="w-full">{isPending ? 'Saving…' : 'Save receipt'}</Button>
+      </div>
     </form>
   );
 }

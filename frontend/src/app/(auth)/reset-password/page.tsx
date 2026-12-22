@@ -5,10 +5,9 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { resetPasswordRequest } from '@/features/auth/api/authApi';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { AuthShell } from '@/components/layout/AuthShell';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
+import { Button, buttonStyle } from '@/components/ui/button';
 import { getSupportWhatsAppLink } from '@/lib/constants/support';
 import { PasswordInput } from '@/components/ui/password-input';
 import { getApiErrorCode, getApiErrorMessage } from '@/lib/utils/apiError';
@@ -34,18 +33,18 @@ const isInvalidToken = errorCode === 'INVALID_TOKEN';
 
   if (!token) {
     return (
-      <Card elevation="md" className="w-full max-w-sm p-6 text-center md:p-8">
-        <p className="text-sm text-muted-foreground">This reset link is missing its token.</p>
-        <Link href="/forgot-password"><Button variant="outline" className="mt-4 w-full">Request reset link</Button></Link>
-      </Card>
+      <div className="text-center">
+        <p className="text-muted-foreground">This reset link is missing its token.</p>
+        <Link href="/forgot-password" className={buttonStyle({ variant: 'outline', className: 'mt-4 w-full' })}>Request reset link</Link>
+      </div>
     );
   }
 
   return (
-    <Card elevation="md" className="w-full max-w-sm p-6 md:p-8">
-      <h2 className="mb-6 text-xl font-semibold">Choose a new password</h2>
+    <div>
+      <h1 className="mb-5 text-[1.375rem] leading-7 font-semibold">Choose a new password</h1>
       {mutation.isSuccess ? (
-        <p className="rounded-lg bg-secondary/20 p-3 text-sm">Password updated. Redirecting to login…</p>
+        <p className="rounded-xl bg-success-soft p-3 text-success">Password updated. Redirecting to login…</p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -54,7 +53,7 @@ const isInvalidToken = errorCode === 'INVALID_TOKEN';
               onChange={(e) => setNewPassword(e.target.value)} required />
           </div>
     {mutation.isError && (
-  <p className="text-sm text-red-600">
+  <p className="text-sm text-destructive">
     {isInvalidToken ? (
       <>This link is invalid or has expired.{' '}
         <a href={getSupportWhatsAppLink("Hi, my Ordalee password reset link isn't working.")}
@@ -68,16 +67,16 @@ const isInvalidToken = errorCode === 'INVALID_TOKEN';
           </Button>
         </form>
       )}
-    </Card>
+    </div>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
-      <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <AuthShell>
+      <Suspense>
         <ResetPasswordContent />
       </Suspense>
-    </div>
+    </AuthShell>
   );
 }

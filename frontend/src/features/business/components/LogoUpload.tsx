@@ -47,7 +47,7 @@ export function LogoUpload({ currentLogoUrl, onUploaded }: LogoUploadProps) {
 
   return (
     <div className="flex items-center gap-4">
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-soft">
         {currentLogoUrl ? (
           // Deliberately a plain <img>, not next/image: Cloudinary's URL
           // transformation above already does the resizing/format work
@@ -58,17 +58,17 @@ export function LogoUpload({ currentLogoUrl, onUploaded }: LogoUploadProps) {
           <img src={getOptimizedImageUrl(currentLogoUrl, { width: 128, height: 128 })}
             alt="Business logo" loading="lazy" className="h-full w-full object-cover" />
         ) : (
-          <ImagePlus className="h-6 w-6 text-muted-foreground" />
+          <ImagePlus className="h-6 w-6 text-primary" />
         )}
       </div>
 
       <div>
         <Button type="button" variant="outline" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
-          {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isUploading && <Loader2 className="h-5 w-5 animate-spin" />}
           {isUploading ? 'Uploading…' : currentLogoUrl ? 'Change logo' : 'Upload logo'}
         </Button>
-        <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, or WEBP. Up to 5MB.</p>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        <p className="mt-1 text-sm text-muted-foreground">JPG, PNG, or WEBP. Up to 5MB.</p>
+        {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
       </div>
 
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileChange} />

@@ -18,26 +18,29 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  // Red confirm button, for actions that take something away.
+  destructive?: boolean;
   onConfirm: () => void;
 }
 
 export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', onConfirm,
+  open, onOpenChange, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', destructive, onConfirm,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="rounded-xl border border-border bg-card p-6 shadow-(--shadow-lg)">
+      <AlertDialogContent className="w-[calc(100%-2.5rem)] rounded-2xl bg-card p-5 shadow-(--shadow-lift)">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-lg font-semibold">{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-sm text-muted-foreground">{description}</AlertDialogDescription>
+          <AlertDialogDescription className="text-base text-muted-foreground">{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="mt-4 flex gap-2">
-          <AlertDialogCancel className="flex-1 rounded-lg border border-border bg-transparent px-4 py-2 text-sm font-medium transition-colors hover:bg-muted">
+        <AlertDialogFooter className="mx-0 mt-2 mb-0 flex-col-reverse gap-2 border-0 bg-transparent p-0 sm:flex-col-reverse">
+          <AlertDialogCancel className="w-full">
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
-            className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-transform active:scale-[0.97]"
+            variant={destructive ? 'destructive-solid' : 'primary'}
+            className="w-full"
           >
             {confirmLabel}
           </AlertDialogAction>

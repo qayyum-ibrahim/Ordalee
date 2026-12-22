@@ -10,6 +10,7 @@ import { logoutRequest } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { BusinessForm } from '@/features/business/components/BusinessForm';
+import { BusinessLogo } from '@/features/business/components/BusinessLogo';
 import { LogoUpload } from '@/features/business/components/LogoUpload';
 import { LoginPhoneCard } from '@/features/auth/components/LoginPhoneCard';
 import { Card } from '@/components/ui/card';
@@ -23,16 +24,22 @@ export default function SettingsPage() {
   const { data: business } = useMyBusiness();
   const queryClient = useQueryClient();
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const [isEditing, setIsEditing] = useState(false);
   const [pendingLogoutCount, setPendingLogoutCount] = useState<number | null>(null);
 
   const updateMutation = useMutation({
     mutationFn: (input: Partial<BusinessInput>) => updateBusinessRequest(business!._id, input),
-    onSuccess: (updated) => queryClient.setQueryData(['business', 'me'], updated),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['business', 'me'], updated);
+      setIsEditing(false);
+      toast.success('Business details saved.');
+    },
   });
 
   const logoMutation = useMutation({
     mutationFn: (logoUrl: string) => updateBusinessRequest(business!._id, { logoUrl }),
-    onSuccess: (updated) => queryClient.setQueryData(['business', 'me'], updated),
+    onSuccess: (updated) => { queryClient.setQueryData(['business', 'me'], updated); toast.success('Logo saved.'); },
+    onError: () => toast.error('Logo uploaded, but saving it failed. Try again.'),
   });
 
   const logoutMutation = useMutation({
@@ -52,33 +59,52 @@ export default function SettingsPage() {
   if (!business) return null;
 
   return (
-    <div className="mx-auto max-w-2xl p-4 md:p-8">
-      <h1 className="mb-6 text-2xl font-semibold">Business settings</h1>
+    <div className="mx-auto max-w-2xl space-y-6 px-5 pt-6 md:px-0 md:pt-0">
+      <h1 className="text-[1.625rem] leading-8 font-bold">Settings</h1>
 
-      <Card elevation="sm" className="mb-6 p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted-foreground">Business logo</h2>
-        <LogoUpload currentLogoUrl={business.logoUrl} onUploaded={(url) => logoMutation.mutate(url)} />
-        {logoMutation.isSuccess && <p className="mt-3 text-sm text-green-600">Logo saved.</p>}
-        {logoMutation.isError && <p className="mt-3 text-sm text-red-600">Logo uploaded, but saving it failed. Try again.</p>}
+      <Card className="p-4">
+        <div className="flex items-center gap-3.5">
+          <BusinessLogo business={business} />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold break-words">{business.name}</p>
+            <p className="text-sm break-words text-muted-foreground">{business.address || business.phone}</p>
+          </div>
+          {!isEditing && <Button variant="ghost" className="-mr-2 px-3 text-primary" onClick={() => setIsEditing(true)}>Edit</Button>}
+        </div>
+        {isEditing && (
+          <div className="mt-4 space-y-5 border-t border-border pt-5">
+            <LogoUpload currentLogoUrl={business.logoUrl} onUploaded={(url) => logoMutation.mutate(url)} />
+            <BusinessForm initialValues={business} onSubmit={(input) => updateMutation.mutate(input)}
+              isPending={updateMutation.isPending} submitLabel="Save changes" />
+            {updateMutation.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(updateMutation.error)}</p>}
+            <Button variant="outline" className="w-full" onClick={() => { updateMutation.reset(); setIsEditing(false); }}>Cancel</Button>
+          </div>
+        )}
       </Card>
 
-      <Card elevation="sm" className="p-5">
-        <BusinessForm initialValues={business} onSubmit={(input) => updateMutation.mutate(input)}
-          isPending={updateMutation.isPending} submitLabel="Save changes" />
-        {updateMutation.isSuccess && <p className="mt-4 text-sm text-green-600">Saved.</p>}
-        {updateMutation.isError && <p className="mt-4 text-sm text-red-600">{getApiErrorMessage(updateMutation.error)}</p>}
-      </Card>
+      {!isEditing && (
+        <section>
+          <h2 className="label-caps mb-2 text-muted-foreground">Receipts</h2>
+          <Card className="px-4">
+            <dl className="divide-y divide-border">
+              {[['Currency', business.currency], ['Receipt prefix', business.receiptPrefix], ['Tax', `${business.taxPercentage}%`]].map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3 py-3.5">
+                  <dt className="font-semibold">{label}</dt><dd className="text-muted-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        </section>
+      )}
 
-      <LoginPhoneCard />
+      <section>
+        <h2 className="label-caps mb-2 text-muted-foreground">Login</h2>
+        <LoginPhoneCard />
+      </section>
 
-      <Card elevation="sm" className="mt-6 p-5">
-        <h2 className="mb-1 text-sm font-medium text-muted-foreground">Account</h2>
-        <p className="mb-4 text-sm text-muted-foreground">Sign out of Ordalee on this device.</p>
-        <Button variant="outline" className="w-full" disabled={logoutMutation.isPending} onClick={handleLogoutClick}>
-          <LogOut className="mr-2 h-4 w-4" />
-          {logoutMutation.isPending ? 'Logging out…' : 'Log out'}
-        </Button>
-      </Card>
+      <Button variant="outline" className="w-full" disabled={logoutMutation.isPending} onClick={handleLogoutClick}>
+        <LogOut className="h-5 w-5" />{logoutMutation.isPending ? 'Logging out…' : 'Log out'}
+      </Button>
 
       <ConfirmDialog
         open={pendingLogoutCount !== null}

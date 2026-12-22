@@ -2,21 +2,18 @@
 
 import Link from 'next/link';
 import { GuestGuard } from '@/features/auth/components/GuestGuard';
-import { Button } from '@/components/ui/button';
+import { AuthShell } from '@/components/layout/AuthShell';
+import { buttonStyle } from '@/components/ui/button';
 
 export default function LandingPage() {
   return (
     <GuestGuard>
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
-        <h1 className="text-3xl font-bold text-primary">Ordalee</h1>
-        <p className="mt-2 max-w-xs text-muted-foreground">
-          Create professional receipts, track every sale, and share instantly on WhatsApp.
-        </p>
-        <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
-          <Link href="/login" className="w-full"><Button className="w-full">Log in</Button></Link>
-          <Link href="/register" className="w-full"><Button variant="outline" className="w-full">Create account</Button></Link>
-        </div>
-      </div>
+      <AuthShell tagline="Make a receipt in seconds and send it on WhatsApp.">
+        <h1 className="mb-2 text-[1.375rem] leading-7 font-semibold">Receipts and sales in one place</h1>
+        <p className="mb-6 text-muted-foreground">Create receipts, see what you sold today, and keep working without internet.</p>
+        <Link href="/register" className={buttonStyle({ className: 'w-full' })}>Create account</Link>
+        <Link href="/login" className={buttonStyle({ variant: 'outline', className: 'mt-2.5 w-full' })}>Log in</Link>
+      </AuthShell>
     </GuestGuard>
   );
 }

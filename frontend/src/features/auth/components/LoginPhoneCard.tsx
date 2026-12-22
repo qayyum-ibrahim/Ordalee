@@ -45,15 +45,22 @@ export function LoginPhoneCard() {
   if (!user) return null;
 
   return (
-    <Card elevation="sm" className="mt-6 p-5">
-      <h2 className="mb-1 text-sm font-medium text-muted-foreground">Login phone number</h2>
-      <p className="mb-4 text-sm">
-        {user.phone ? formatPhone(user.phone) : 'Add your number so you can log in with it. Your email will still work.'}
-      </p>
-      {isEditing ? (
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <Card className="p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Phone number</p>
+          <p className="text-sm text-muted-foreground">
+            {user.phone ? formatPhone(user.phone) : 'Add your number to log in with it. Your email still works.'}
+          </p>
+        </div>
+        {!isEditing && (
+          <Button variant="ghost" className="-mr-2 px-3 text-primary" onClick={() => setIsEditing(true)}>{user.phone ? 'Change' : 'Add'}</Button>
+        )}
+      </div>
+      {isEditing && (
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 border-t border-border pt-4">
           <div className="space-y-1.5">
-            <Label htmlFor="loginPhone">Phone number</Label>
+            <Label htmlFor="loginPhone">New phone number</Label>
             <Input id="loginPhone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={phone}
               onChange={(e) => setPhone(e.target.value)} required />
           </div>
@@ -63,17 +70,13 @@ export function LoginPhoneCard() {
               onChange={(e) => setPassword(e.target.value)} required />
           </div>
           {(formError || mutation.isError) && (
-            <p role="alert" className="text-sm text-red-600">{formError || getApiErrorMessage(mutation.error)}</p>
+            <p role="alert" className="text-sm text-destructive">{formError || getApiErrorMessage(mutation.error)}</p>
           )}
           <div className="grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" onClick={() => { mutation.reset(); close(); }}>Cancel</Button>
             <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Save number'}</Button>
           </div>
         </form>
-      ) : (
-        <Button variant="outline" className="w-full" onClick={() => setIsEditing(true)}>
-          {user.phone ? 'Change number' : 'Add phone number'}
-        </Button>
       )}
     </Card>
   );

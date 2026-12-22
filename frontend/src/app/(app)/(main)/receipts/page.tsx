@@ -1,19 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
-import { listReceiptsRequest } from '@/features/receipts/api/receiptsApi';
+import { listReceiptsRequest, Receipt } from '@/features/receipts/api/receiptsApi';
 import { usePendingReceipts } from '@/features/receipts/offline/usePendingReceipts';
+import { ReceiptRow } from '@/features/receipts/components/ReceiptRow';
 import { pendingToReceipt } from '@/features/receipts/offline/pendingToReceipt';
-import { formatMinor } from '@/lib/utils/money';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ChipGroup } from '@/components/ui/chip';
+import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 import { startOfBusinessDay, startOfBusinessWeek, startOfBusinessMonth } from '@/lib/utils/businessTime';
 
 type FilterPreset = 'all' | 'today' | 'week' | 'month' | 'custom';
@@ -25,6 +25,29 @@ const PRESETS: { value: FilterPreset; label: string }[] = [
   { value: 'month', label: 'This month' },
   { value: 'custom', label: 'Custom' },
 ];
+
+function dayLabel(iso: string): string {
+  const day = startOfBusinessDay(new Date(iso)).getTime();
+  const today = startOfBusinessDay(new Date()).getTime();
+  if (day === today) return 'Today';
+  if (day === today - 24 * 60 * 60 * 1000) return 'Yesterday';
+  const isThisYear = new Date(iso).getFullYear() === new Date().getFullYear();
+  return new Date(iso).toLocaleDateString('en-NG', {
+    day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric', timeZone: 'Africa/Lagos',
+  });
+}
+
+// The server already sorts by date, so one pass is enough.
+function groupByDay(receipts: Receipt[]): { label: string; receipts: Receipt[] }[] {
+  const groups: { label: string; receipts: Receipt[] }[] = [];
+  for (const receipt of receipts) {
+    const label = dayLabel(receipt.clientCreatedAt);
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.receipts.push(receipt);
+    else groups.push({ label, receipts: [receipt] });
+  }
+  return groups;
+}
 
 export default function ReceiptsListPage() {
   const { data: business } = useMyBusiness();
@@ -47,7 +70,7 @@ export default function ReceiptsListPage() {
     ? new Date(startOfBusinessDay(new Date(customDate)).getTime() + 24 * 60 * 60 * 1000).toISOString()
     : undefined;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['receipts', business?._id, { search, from, to, page }],
     queryFn: () => listReceiptsRequest(business!._id, { search: search || undefined, from, to, page, limit: 20 }),
     enabled: !!business,
@@ -60,98 +83,73 @@ export default function ReceiptsListPage() {
   // result set, so mixing them into a filtered or paged view would make
   // the counts lie. They vanish on their own once synced.
   const showPending = preset === 'all' && !search && page === 1;
-  const pendingReceipts = showPending ? pending.map((p) => pendingToReceipt(p, business)) : [];
-  const hasAnyResults = pendingReceipts.length > 0 || (data && data.receipts.length > 0);
+  const visiblePending = showPending ? pending : [];
+  const receipts = data?.receipts ?? [];
+  const isFiltered = !!search || preset !== 'all';
 
   return (
-    <div className="mx-auto max-w-3xl p-4 md:p-8">
-      <h1 className="mb-4 text-2xl font-semibold">Receipts</h1>
+    <div className="px-5 pt-6 md:px-0 md:pt-0">
+      <h1 className="mb-4 text-[1.625rem] leading-8 font-bold">Receipts</h1>
 
       <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input className="pl-9" placeholder="Search by customer or receipt number" value={search}
+        <Search className="absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" aria-label="Search receipts" className="pl-11" placeholder="Customer or receipt number" value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       </div>
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {PRESETS.map((p) => (
-          <button key={p.value} onClick={() => { setPreset(p.value); setPage(1); }}
-            className={cn(
-              'shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors',
-              preset === p.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted'
-            )}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <ChipGroup label="Date" options={PRESETS} value={preset} scroll onChange={(value) => { setPreset(value); setPage(1); }} />
 
       {preset === 'custom' && (
-        <Input type="date" className="mb-4" value={customDate} onChange={(e) => setCustomDate(e.target.value)} />
+        <Input type="date" aria-label="Choose a date" className="mt-3" value={customDate}
+          onChange={(e) => { setCustomDate(e.target.value); setPage(1); }} />
       )}
 
-      {isLoading ? (
-        <div className="space-y-2">
-          {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
-        </div>
-      ) : !hasAnyResults ? (
-        <Card elevation="sm" className="border-dashed p-8 text-center text-sm text-muted-foreground">
-          {search || preset !== 'all' ? 'No receipts match this filter.' : "You haven't created any receipts yet."}
-        </Card>
-      ) : (
-        <>
-          <div className="space-y-2">
-        {pending.map((p) => {
-  const receipt = pendingToReceipt(p, business);
-  return (
-    <Link key={receipt._id} href={`/receipts/local/${receipt.clientReceiptId}`} className="block">
-      <Card elevation="sm" className={cn(
-        'flex items-center justify-between border p-3',
-        p.syncStatus === 'failed' ? 'border-destructive/40 bg-destructive/5' : 'border-secondary/40 bg-secondary/10'
-      )}>
-        <div>
-          <p className="text-sm font-medium">{receipt.receiptNumber}</p>
-          <p className="text-xs text-muted-foreground">
-            {receipt.customerName || 'Walk-in customer'} · {p.syncStatus === 'failed' ? 'Sync failed — retrying' : 'Syncing…'}
-          </p>
-        </div>
-        <p className="font-money text-sm font-semibold">{formatMinor(receipt.totalMinor, business.currency)}</p>
-      </Card>
-    </Link>
-  );
-})}
+      <div className="mt-5 space-y-5">
+        {visiblePending.length > 0 && (
+          <section>
+            <h2 className="label-caps mb-2 text-muted-foreground">On this device</h2>
+            <Card className="px-4">
+              <ul>
+                {visiblePending.map((p) => (
+                  <ReceiptRow key={p.clientReceiptId} receipt={pendingToReceipt(p, business)} currency={business.currency}
+                    href={`/receipts/local/${p.clientReceiptId}`} syncStatus={p.syncStatus === 'failed' ? 'failed' : 'waiting'} />
+                ))}
+              </ul>
+            </Card>
+          </section>
+        )}
 
-            {data?.receipts.map((receipt, i) => (
-  <Link key={receipt._id} href={`/receipts/${receipt._id}`}
-    style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} className="animate-fade-in-up block">
-    <Card elevation="sm" className={cn(
-      'flex items-center justify-between p-3 transition-shadow hover:shadow-(--shadow-md)',
-      receipt.status === 'void' && 'opacity-60'
-    )}>
-      <div>
-        <p className={cn('text-sm font-medium', receipt.status === 'void' && 'line-through')}>{receipt.receiptNumber}</p>
-        <p className="text-xs text-muted-foreground">
-          {receipt.customerName || 'Walk-in customer'} ·{' '}
-          {new Date(receipt.clientCreatedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
-          {receipt.status === 'void' && ' · Voided'}
-        </p>
-      </div>
-      <p className={cn('font-money text-sm font-semibold', receipt.status === 'void' && 'text-muted-foreground line-through')}>
-        {formatMinor(receipt.totalMinor, business.currency)}
-      </p>
-    </Card>
-  </Link>
-))}
+        {isLoading ? (
+          <Skeleton className="h-96 rounded-2xl" />
+        ) : isError && !data ? (
+          <LoadError message="We couldn't load your receipts." onRetry={() => void refetch()} />
+        ) : receipts.length === 0 && visiblePending.length === 0 ? (
+          <Card className="p-6 text-center text-muted-foreground">
+            {isFiltered ? 'No receipts match this search.' : 'Your receipts will show here.'}
+          </Card>
+        ) : (
+          groupByDay(receipts).map((group) => (
+            <section key={group.label}>
+              <h2 className="label-caps mb-2 text-muted-foreground">{group.label}</h2>
+              <Card className="px-4">
+                <ul>
+                  {group.receipts.map((receipt) => (
+                    <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={`/receipts/${receipt._id}`} />
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ))
+        )}
+
+        {data && data.total > data.limit && (
+          <div className="flex items-center justify-between gap-3">
+            <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+            <span className="text-sm text-muted-foreground">Page {page} of {Math.ceil(data.total / data.limit)}</span>
+            <Button variant="outline" disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)}>Next</Button>
           </div>
-
-          {data && data.total > data.limit && (
-            <div className="mt-4 flex items-center justify-between">
-              <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
-              <span className="text-sm text-muted-foreground">Page {page} of {Math.ceil(data.total / data.limit)}</span>
-              <Button variant="outline" disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)}>Next</Button>
-            </div>
-          )}
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }

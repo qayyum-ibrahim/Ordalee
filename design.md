@@ -1,6 +1,6 @@
 # Ordalee design guide
 
-Status: proposed, waiting for approval. No screen has been restyled yet.
+Status: approved, 22 December 2026.
 
 ## 1. Direction
 
@@ -149,7 +149,7 @@ at 960px.
 - **Loading:** grey blocks in the shape of the content. No full-page spinner.
 - **Empty:** one line on what will appear, and one button to start.
 - **Offline:** a thin amber bar, "No internet. Receipts are saved on this
-  phone." Saving still works.
+  device." Saving still works.
 - **Error:** say what happened and what to do next. Keep what was typed.
 
 ## 9. Motion

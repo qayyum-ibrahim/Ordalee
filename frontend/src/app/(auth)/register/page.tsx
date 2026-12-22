@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { registerRequest } from '@/features/auth/api/authApi';
-import { Card } from '@/components/ui/card';
+import { AuthShell } from '@/components/layout/AuthShell';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -39,11 +39,11 @@ export default function RegisterPage() {
 
   return (
     <GuestGuard>
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
-      <h1 className="mb-8 text-2xl font-bold text-primary">Ordalee</h1>
-
-      <Card elevation="md" className="w-full max-w-sm p-6 md:p-8">
-        <h2 className="mb-6 text-xl font-semibold">Create your account</h2>
+      <AuthShell
+        tagline="Make a receipt in seconds and send it on WhatsApp."
+        footer={<>Already have an account?{' '}<Link href="/login" className="font-semibold text-primary underline underline-offset-2">Log in</Link></>}
+      >
+        <h1 className="mb-5 text-[1.375rem] leading-7 font-semibold">Create your account</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="phone">Phone number</Label>
@@ -56,20 +56,14 @@ export default function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)} required />
           </div>
           {(formError || mutation.isError) && (
-            <p role="alert" className="text-sm text-red-600">{formError || getApiErrorMessage(mutation.error)}</p>
+            <p role="alert" className="text-sm text-destructive">{formError || getApiErrorMessage(mutation.error)}</p>
           )}
 
           <Button type="submit" className="w-full" disabled={mutation.isPending}>
             {mutation.isPending ? 'Creating account…' : 'Create account'}
           </Button>
         </form>
-      </Card>
-
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already have an account?{' '}
-        <Link href="/login" className="font-medium text-primary underline underline-offset-2">Log in</Link>
-      </p>
-    </div>
+      </AuthShell>
     </GuestGuard>
   );
 }

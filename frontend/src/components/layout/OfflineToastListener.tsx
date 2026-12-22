@@ -5,14 +5,19 @@ import { toast } from 'sonner';
 
 export function OfflineToastListener() {
   useEffect(() => {
+    // After a normal save the receipt itself says "Saved". Only mention
+    // syncing when the connection was lost first.
+    let wasOffline = false;
     function handleOffline() {
-      toast.warning('Internet connection lost. Receipts will save on this device and sync automatically.');
+      wasOffline = true;
     }
     function handleOnline() {
       toast.info('Back online. Syncing…');
     }
     function handleSynced() {
-      toast.success('Sync complete.');
+      if (!wasOffline) return;
+      wasOffline = false;
+      toast.success('Receipts synced.');
     }
     function handleReconciled(e: Event) {
       const { provisional, actual } = (e as CustomEvent).detail;

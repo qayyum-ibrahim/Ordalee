@@ -1,17 +1,21 @@
-import "./globals.css";
-import { Manrope, JetBrains_Mono } from 'next/font/google';
-import type { Viewport } from 'next';
+import '@fontsource-variable/inter/wght.css';
+import './globals.css';
+import type { Metadata, Viewport } from 'next';
 import { Providers } from './providers';
-import { ServiceWorkerRegister } from "@/components/layout/ServiceWorkerRegister";
+import { ServiceWorkerRegister } from '@/components/layout/ServiceWorkerRegister';
 
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
+export const metadata: Metadata = {
+  title: 'Ordalee',
+  description: 'Create receipts, track sales, and share instantly on WhatsApp.',
+};
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#4169DF',
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en">
       <body className="antialiased">
         <Providers>{children}</Providers>
         <ServiceWorkerRegister />
