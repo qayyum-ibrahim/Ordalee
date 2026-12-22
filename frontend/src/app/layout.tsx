@@ -17,8 +17,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="antialiased">
-        <Providers>{children}</Providers>
-        <ServiceWorkerRegister />
+        <Providers>
+          {children}
+          <ServiceWorkerRegister />
+        </Providers>
       </body>
     </html>
   );

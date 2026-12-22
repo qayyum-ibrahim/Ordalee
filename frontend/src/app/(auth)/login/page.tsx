@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { loginRequest } from '@/features/auth/api/authApi';
-import { useAuthStore } from '@/features/auth/store/authStore';
+import { useStartSession } from '@/features/auth/hooks/useStartSession';
 import { AuthShell } from '@/components/layout/AuthShell';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,14 +15,13 @@ import { getApiErrorCode, getApiErrorMessage } from '@/lib/utils/apiError';
 import { GuestGuard } from '@/features/auth/components/GuestGuard';
 
 export default function LoginPage() {
-  const router = useRouter();
-  const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const startSession = useStartSession();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
   const mutation = useMutation({
     mutationFn: () => loginRequest(identifier, password),
-    onSuccess: (data) => { setAccessToken(data.accessToken); router.push('/dashboard'); },
+    onSuccess: (data) => startSession(data.accessToken),
   });
 
   const isNetworkError = mutation.isError && !(mutation.error as AxiosError).response;

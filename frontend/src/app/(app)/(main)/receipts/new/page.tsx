@@ -8,6 +8,7 @@ import { CreateReceiptInput } from '@/features/receipts/api/receiptsApi';
 import { ReceiptForm } from '@/features/receipts/components/ReceiptForm';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { createReceiptOffline } from '@/features/receipts/offline/createReceiptOffline';
+import { deviceReceiptLink } from '@/features/receipts/utils/receiptLinks';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function NewReceiptPage() {
@@ -22,7 +23,7 @@ export default function NewReceiptPage() {
     setError(false);
     try {
       const { clientReceiptId } = await createReceiptOffline(business, input);
-      router.push(`/receipts/local/${clientReceiptId}`);
+      router.push(deviceReceiptLink(clientReceiptId));
     } catch {
       setError(true);
     } finally {

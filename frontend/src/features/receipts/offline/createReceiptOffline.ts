@@ -22,6 +22,9 @@ export async function createReceiptOffline(
     createdAt: new Date().toISOString(),
   });
 
+  // Ask the browser not to clear this device's receipts when space is low.
+  void navigator.storage?.persist?.().catch(() => {});
+
   // Fire-and-forget — the caller navigates immediately using only local
   // data. Whether this succeeds or not happens entirely in the background.
   void syncPendingReceipt(clientReceiptId, business);

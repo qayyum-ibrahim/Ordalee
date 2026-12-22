@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios';
+import { findSavedReceipt } from '@/lib/offline/savedReceipts';
 import { apiClient } from '@/lib/services/apiClient';
 
 export type PaymentMethod = 'cash' | 'transfer' | 'pos' | 'other';
@@ -47,14 +49,27 @@ export async function createReceiptRequest(businessId: string, input: CreateRece
   return data.data;
 }
 
+async function getReceipt(url: string, matches: (receipt: Receipt) => boolean): Promise<Receipt> {
+  try {
+    const { data } = await apiClient.get<{ data: Receipt }>(url);
+    return data.data;
+  } catch (error) {
+    const isUnreachable = isAxiosError(error) && (!error.response || error.response.status >= 500);
+    const saved = isUnreachable ? await findSavedReceipt(matches) : undefined;
+    if (saved) return saved;
+    throw error;
+  }
+}
+
 export async function getReceiptRequest(businessId: string, receiptId: string): Promise<Receipt> {
-  const { data } = await apiClient.get<{ data: Receipt }>(`/businesses/${businessId}/receipts/${receiptId}`);
-  return data.data;
+  return getReceipt(`/businesses/${businessId}/receipts/${receiptId}`, (receipt) => receipt._id === receiptId);
 }
 
 export async function getReceiptByClientIdRequest(businessId: string, clientReceiptId: string): Promise<Receipt> {
-  const { data } = await apiClient.get<{ data: Receipt }>(`/businesses/${businessId}/receipts/by-client-id/${clientReceiptId}`);
-  return data.data;
+  return getReceipt(
+    `/businesses/${businessId}/receipts/by-client-id/${clientReceiptId}`,
+    (receipt) => receipt.clientReceiptId === clientReceiptId
+  );
 }
 
 export interface ListReceiptsParams {
@@ -70,11 +85,13 @@ export interface ListReceiptsResponse {
   total: number;
   page: number;
   limit: number;
+  // Set when this is a copy saved on the device, not a live answer.
+  savedAt?: string;
 }
 
 export async function listReceiptsRequest(businessId: string, params: ListReceiptsParams): Promise<ListReceiptsResponse> {
-  const { data } = await apiClient.get<{ data: ListReceiptsResponse }>(`/businesses/${businessId}/receipts`, { params });
-  return data.data;
+  const { data, headers } = await apiClient.get<{ data: ListReceiptsResponse }>(`/businesses/${businessId}/receipts`, { params });
+  return { ...data.data, savedAt: headers['x-saved-at'] };
 }
 
 export async function voidReceiptRequest(businessId: string, receiptId: string): Promise<Receipt> {

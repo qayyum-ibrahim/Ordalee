@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { offlineDb } from '@/lib/offline/db';
 import { createReceiptRequest } from '../api/receiptsApi';
 import { reconcileSequence } from './provisionalReceiptNumber';
@@ -32,7 +33,11 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
     queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
     window.dispatchEvent(new CustomEvent('receipt-synced', { detail: { clientReceiptId, receipt: synced } }));
   } catch (error) {
-    const attempts = pending.attempts + 1;
+    // No internet, a sleeping server or an ended login says nothing about
+    // the receipt. Only count it when the server refused the receipt itself.
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    const isRefused = status !== undefined && status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+    const attempts = pending.attempts + (isRefused ? 1 : 0);
     await offlineDb.pendingReceipts.update(clientReceiptId, {
       syncStatus: attempts >= MAX_ATTEMPTS ? 'failed' : 'pending',
       attempts,
@@ -44,6 +49,12 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
 function extractSequence(receiptNumber: string): number {
   const match = receiptNumber.match(/(\d+)$/);
   return match ? parseInt(match[1], 10) : 0;
+}
+
+// If the app was closed in the middle of a sync, that receipt would stay on
+// "syncing" and never be tried again. Sending it twice is safe.
+export async function releaseInterruptedSyncs(): Promise<void> {
+  await offlineDb.pendingReceipts.where('syncStatus').equals('syncing').modify({ syncStatus: 'pending' });
 }
 
 export async function syncAllPending(business: Business): Promise<void> {

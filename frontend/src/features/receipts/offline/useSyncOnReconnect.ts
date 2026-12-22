@@ -1,23 +1,38 @@
 'use client';
 
 import { useEffect } from 'react';
-import { syncAllPending } from './syncEngine';
+import { releaseInterruptedSyncs, syncAllPending } from './syncEngine';
 import { Business } from '@/features/business/api/businessApi';
+
+// Weak networks often recover without the browser noticing, so waiting for
+// the 'online' event alone is not enough.
+const RETRY_MS = 30 * 1000;
+
+let releasedOnStart = false;
 
 export function useSyncOnReconnect(business: Business | undefined) {
   useEffect(() => {
     if (!business) return;
+    const current = business;
 
-    // Covers both cases: the tab was open when connectivity returned
-    // (the 'online' event), and the tab was opened fresh while already
-    // online with receipts still queued from a previous offline session.
-    void syncAllPending(business);
-
-    function handleOnline() {
-      if (!business) return;
-      void syncAllPending(business);
+    async function start() {
+      if (!releasedOnStart) {
+        releasedOnStart = true;
+        await releaseInterruptedSyncs();
+      }
+      // Receipts may still be queued from an earlier session.
+      await syncAllPending(current);
     }
-    window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    function sync() {
+      if (navigator.onLine) void syncAllPending(current);
+    }
+
+    void start();
+    window.addEventListener('online', sync);
+    const interval = setInterval(sync, RETRY_MS);
+    return () => {
+      window.removeEventListener('online', sync);
+      clearInterval(interval);
+    };
   }, [business]);
 }

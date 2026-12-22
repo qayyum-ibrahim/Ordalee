@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Receipt } from '../api/receiptsApi';
 import { Business } from '@/features/business/api/businessApi';
@@ -13,6 +13,22 @@ async function importWithRetry<T>(importFn: () => Promise<T>, retries = 2, delay
     await new Promise((resolve) => setTimeout(resolve, delayMs));
     return importWithRetry(importFn, retries - 1, delayMs);
   }
+}
+
+// Gets the PDF engine and its fonts onto the device before they are needed,
+// so receipts can be shared with no internet. Downloaded once, then kept.
+export function warmReceiptPdf(): () => void {
+  const timer = setTimeout(() => {
+    if (!navigator.onLine) return;
+    // Errors are fine here: generatePdfBlob tries again at click time.
+    Promise.all([
+      import('@react-pdf/renderer'),
+      import('../pdf/ReceiptDocument'),
+      fetch('/fonts/NotoSans-Regular.ttf'),
+      fetch('/fonts/NotoSans-Bold.ttf'),
+    ]).catch(() => {});
+  }, 3000); // Let the screen load first.
+  return () => clearTimeout(timer);
 }
 
 async function generatePdfBlob(receipt: Receipt, business: Business): Promise<Blob> {
@@ -36,15 +52,6 @@ function triggerDownload(blob: Blob, filename: string) {
 
 export function useShareReceipt() {
   const [isGenerating, setIsGenerating] = useState(false);
-
-  useEffect(() => {
-    // Silently warm the PDF engine's code the moment a receipt screen is
-    // viewed — errors here are deliberately swallowed, since this is just
-    // a head start, not a user-facing action. If it fails, the retry
-    // logic in generatePdfBlob still runs for real at click time.
-    importWithRetry(() => import('@react-pdf/renderer')).catch(() => {});
-    importWithRetry(() => import('../pdf/ReceiptDocument')).catch(() => {});
-  }, []);
 
   async function downloadPdf(receipt: Receipt, business: Business) {
     setIsGenerating(true);

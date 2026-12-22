@@ -9,24 +9,43 @@ import { FitMoney } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { useDashboardStats } from '@/features/dashboard/hooks/useDashboardStats';
+import { startOfBusinessDay } from '@/lib/utils/businessTime';
+import { pendingToReceipt } from '@/features/receipts/offline/pendingToReceipt';
+import { usePendingReceipts } from '@/features/receipts/offline/usePendingReceipts';
+import { deviceReceiptLink, receiptLink } from '@/features/receipts/utils/receiptLinks';
 import { ReceiptRow } from '@/features/receipts/components/ReceiptRow';
+
+function formatSavedAt(iso: string): string {
+  return new Date(iso).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 
 export default function DashboardPage() {
   const { data: business } = useMyBusiness();
   const { data: stats, isError, refetch } = useDashboardStats(business?._id);
 
+  const pending = usePendingReceipts(business?._id);
+
   if (!business) return null;
+
+  // An old copy must not be shown as today's number.
+  const isOldDay = !!stats?.savedAt && startOfBusinessDay(new Date(stats.savedAt)).getTime() !== startOfBusinessDay(new Date()).getTime();
+  const savedDay = isOldDay ? new Date(stats!.savedAt!).toLocaleDateString('en-NG', { day: 'numeric', month: 'long' }) : null;
+  const pendingRows = pending.map((p) => (
+    <ReceiptRow key={p.clientReceiptId} receipt={pendingToReceipt(p, business)} currency={business.currency}
+      href={deviceReceiptLink(p.clientReceiptId)} syncStatus={p.syncStatus === 'failed' ? 'failed' : 'waiting'} />
+  ));
 
   return (
     <div className="md:grid md:grid-cols-2 md:items-start md:gap-8">
       <div>
         <Hero className="pb-24">
           <h1 className="text-[1.625rem] leading-8 font-bold break-words">{business.name}</h1>
-          <p className="label-caps mt-6">Today&apos;s sales</p>
+          <p className="label-caps mt-6">{savedDay ? `Sales on ${savedDay}` : 'Today\u2019s sales'}</p>
           {stats ? (
             <>
               <FitMoney minor={stats.todayRevenueMinor} currency={business.currency} maxRem={2.5} />
-              <p className="mt-1 text-sm">{stats.todayReceiptCount} receipt{stats.todayReceiptCount === 1 ? '' : 's'} today</p>
+              <p className="mt-1 text-sm">{stats.todayReceiptCount} receipt{stats.todayReceiptCount === 1 ? '' : 's'}{savedDay ? '' : ' today'}</p>
+              {stats.savedAt && <p className="mt-1 text-sm">Last updated {formatSavedAt(stats.savedAt)}. New receipts are added after they sync.</p>}
             </>
           ) : isError ? (
             <p className="mt-2">Not available right now</p>
@@ -57,7 +76,7 @@ export default function DashboardPage() {
           <Link href="/receipts" className="flex h-12 items-center font-semibold text-primary">See all</Link>
         </div>
         {stats ? (
-          stats.recentReceipts.length === 0 ? (
+          stats.recentReceipts.length === 0 && pending.length === 0 ? (
             <Card className="p-6 text-center">
               <p className="text-muted-foreground">Your receipts will show here.</p>
               <Link href="/receipts/new" className={buttonStyle({ variant: 'outline', className: 'mt-4 w-full' })}>Make your first receipt</Link>
@@ -65,14 +84,18 @@ export default function DashboardPage() {
           ) : (
             <Card className="px-4">
               <ul>
+                {pendingRows}
                 {stats.recentReceipts.map((receipt) => (
-                  <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={`/receipts/${receipt._id}`} />
+                  <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={receiptLink(receipt._id)} />
                 ))}
               </ul>
             </Card>
           )
         ) : isError ? (
-          <LoadError message="We couldn't load your sales." onRetry={() => void refetch()} />
+          <div className="space-y-4">
+            {pending.length > 0 && <Card className="px-4"><ul>{pendingRows}</ul></Card>}
+            <LoadError message="We couldn't load your sales." onRetry={() => void refetch()} />
+          </div>
         ) : (
           <Skeleton className="h-56 rounded-2xl" />
         )}

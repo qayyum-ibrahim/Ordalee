@@ -7,6 +7,7 @@ import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { listReceiptsRequest, Receipt } from '@/features/receipts/api/receiptsApi';
 import { usePendingReceipts } from '@/features/receipts/offline/usePendingReceipts';
 import { ReceiptRow } from '@/features/receipts/components/ReceiptRow';
+import { deviceReceiptLink, receiptLink } from '@/features/receipts/utils/receiptLinks';
 import { pendingToReceipt } from '@/features/receipts/offline/pendingToReceipt';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -112,7 +113,7 @@ export default function ReceiptsListPage() {
               <ul>
                 {visiblePending.map((p) => (
                   <ReceiptRow key={p.clientReceiptId} receipt={pendingToReceipt(p, business)} currency={business.currency}
-                    href={`/receipts/local/${p.clientReceiptId}`} syncStatus={p.syncStatus === 'failed' ? 'failed' : 'waiting'} />
+                    href={deviceReceiptLink(p.clientReceiptId)} syncStatus={p.syncStatus === 'failed' ? 'failed' : 'waiting'} />
                 ))}
               </ul>
             </Card>
@@ -134,7 +135,7 @@ export default function ReceiptsListPage() {
               <Card className="px-4">
                 <ul>
                   {group.receipts.map((receipt) => (
-                    <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={`/receipts/${receipt._id}`} />
+                    <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={receiptLink(receipt._id)} />
                   ))}
                 </ul>
               </Card>

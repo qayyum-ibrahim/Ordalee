@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { registerRequest } from '@/features/auth/api/authApi';
@@ -10,14 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/ui/password-input';
-import { useAuthStore } from '@/features/auth/store/authStore';
+import { useStartSession } from '@/features/auth/hooks/useStartSession';
 import { normalizePhone } from '@/lib/utils/phone';
 import { getApiErrorMessage } from '@/lib/utils/apiError';
 import { GuestGuard } from '@/features/auth/components/GuestGuard';
 
 export default function RegisterPage() {
-  const router = useRouter();
-  const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const startSession = useStartSession();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState('');
@@ -25,7 +23,7 @@ export default function RegisterPage() {
   const mutation = useMutation({
     mutationFn: () => registerRequest(phone, password),
     retry: false,
-    onSuccess: (data) => { setAccessToken(data.accessToken); router.push('/dashboard'); },
+    onSuccess: (data) => startSession(data.accessToken),
   });
 
 

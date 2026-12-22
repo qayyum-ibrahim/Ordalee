@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { syncAllPending, countUnsyncedReceipts } from '@/features/receipts/offline/syncEngine';
+import { forgetLocalSession } from '@/lib/offline/localSession';
 import { getApiErrorMessage } from '@/lib/utils/apiError';
 
 export default function SettingsPage() {
@@ -44,7 +45,7 @@ export default function SettingsPage() {
 
   const logoutMutation = useMutation({
     mutationFn: logoutRequest,
-    onSuccess: () => { clearAuth(); queryClient.clear(); router.push('/login'); },
+    onSuccess: async () => { await forgetLocalSession(); clearAuth(); queryClient.clear(); router.push('/login'); },
     onError: () => toast.error("Couldn't log out — check your connection and try again."),
   });
 

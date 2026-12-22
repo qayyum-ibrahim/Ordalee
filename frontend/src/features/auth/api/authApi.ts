@@ -26,11 +26,6 @@ export async function registerRequest(phone: string, password: string) {
   return data.data;
 }
 
-export async function refreshRequest() {
-  const { data } = await apiClient.post<AccessTokenResponse>('/auth/refresh');
-  return data.data;
-}
-
 export async function logoutRequest() {
   await apiClient.post('/auth/logout');
 }

@@ -149,7 +149,8 @@ at 960px.
 - **Loading:** grey blocks in the shape of the content. No full-page spinner.
 - **Empty:** one line on what will appear, and one button to start.
 - **Offline:** a thin amber bar, "No internet. Receipts are saved on this
-  device." Saving still works.
+  device." The app opens, makes, shows and shares receipts with no internet.
+  Sales figures say when they were last updated.
 - **Error:** say what happened and what to do next. Keep what was typed.
 
 ## 9. Motion
