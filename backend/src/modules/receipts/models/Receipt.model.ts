@@ -6,7 +6,7 @@ export type DiscountType = 'flat' | 'percentage';
 
 export interface IReceiptItem {
   name: string;
-  quantity: number;
+  quantity: number; // above zero, and can be part of one: 0.6 of a bag
   unitPriceMinor: number; // integers in kobo, never a float
   subtotalMinor: number;
 }
@@ -37,7 +37,11 @@ export interface IReceipt extends Document {
 const receiptItemSchema = new Schema<IReceiptItem>(
   {
     name: { type: String, required: true, trim: true },
-    quantity: { type: Number, required: true, min: 1 },
+    quantity: {
+      type: Number,
+      required: true,
+      validate: { validator: (v: number) => v > 0, message: 'Quantity must be more than 0.' },
+    },
     unitPriceMinor: { type: Number, required: true, min: 0 },
     subtotalMinor: { type: Number, required: true, min: 0 },
   },

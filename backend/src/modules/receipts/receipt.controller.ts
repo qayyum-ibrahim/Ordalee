@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { Receipt } from './models/Receipt.model';
 import { getNextReceiptNumber } from './services/generateReceiptNumber';
-import { calculateReceiptTotals } from './services/calculateReceiptTotals';
+import { calculateLineTotal, calculateReceiptTotals } from './services/calculateReceiptTotals';
 import { sendSuccess, sendError } from '../../shared/utils/response';
 import { BusinessScopedRequest } from '../business/middleware/requireBusinessOwnership';
 
@@ -41,8 +41,10 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
   if (!clientCreatedAt) return sendError(res, 'VALIDATION_ERROR', 'clientCreatedAt is required.');
   if (!items || items.length === 0) return sendError(res, 'VALIDATION_ERROR', 'At least one item is required.');
   for (const item of items) {
-    if (!item.name?.trim() || item.quantity <= 0 || item.unitPriceMinor < 0) {
-      return sendError(res, 'VALIDATION_ERROR', 'Each item needs a name, a positive quantity, and a non-negative price.');
+    const isValidQuantity = Number.isFinite(item.quantity) && item.quantity > 0;
+    const isValidPrice = Number.isFinite(item.unitPriceMinor) && item.unitPriceMinor >= 0;
+    if (!item.name?.trim() || !isValidQuantity || !isValidPrice) {
+      return sendError(res, 'VALIDATION_ERROR', 'Each item needs a name, a quantity above 0, and a price that is not negative.');
     }
   }
 
@@ -58,7 +60,7 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     name: item.name,
     quantity: item.quantity,
     unitPriceMinor: item.unitPriceMinor,
-    subtotalMinor: item.quantity * item.unitPriceMinor,
+    subtotalMinor: calculateLineTotal(item.quantity, item.unitPriceMinor),
   }));
 
   const totals = calculateReceiptTotals(computedItems, discountType, discountValue, business.taxPercentage);

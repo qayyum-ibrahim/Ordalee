@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { changeQuantity, parseQuantity } from '../utils/quantity';
 
 export interface ItemRow {
   localId: string;
@@ -20,18 +22,24 @@ interface ReceiptItemFieldsProps {
   label: string;
   canRemove: boolean;
   canSaveAsProduct: boolean;
+  showErrors: boolean;
   onChange: (patch: Partial<ItemRow>) => void;
   onRemove: () => void;
   onFocus: () => void;
 }
 
-export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, onChange, onRemove, onFocus }: ReceiptItemFieldsProps) {
+export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, showErrors, onChange, onRemove, onFocus }: ReceiptItemFieldsProps) {
   const removeButton = canRemove && (
     <Button type="button" variant="ghost" size="icon" className="-mr-2 text-muted-foreground" aria-label={`Remove ${row.name || label}`} onClick={onRemove}>
       <X className="h-5 w-5" />
     </Button>
   );
-  const quantity = Number(row.quantity) || 0;
+  const quantity = parseQuantity(row.quantity);
+  // Not while typing: 0.6 starts with a 0.
+  const [isTypingQuantity, setIsTypingQuantity] = useState(false);
+  const [hasLeftQuantity, setHasLeftQuantity] = useState(false);
+  const hasQuantityError = quantity === null && (showErrors || (hasLeftQuantity && !isTypingQuantity));
+  const errorId = `qty-error-${row.localId}`;
 
   return (
     <Card className="p-4" onFocus={onFocus}>
@@ -56,18 +64,20 @@ export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, onC
           <div className="flex">
             {row.isPicked && (
               <Button type="button" variant="outline" size="icon" className="h-13 rounded-r-none border-input" aria-label={`One less ${row.name}`}
-                disabled={quantity <= 1} onClick={() => onChange({ quantity: String(quantity - 1) })}>
+                disabled={(quantity ?? 0) <= 1} onClick={() => onChange({ quantity: changeQuantity(row.quantity, -1) })}>
                 <Minus className="h-5 w-5" />
               </Button>
             )}
-            <Input id={`qty-${row.localId}`} type="number" inputMode="numeric" min="1" value={row.quantity}
-              className={row.isPicked ? 'w-14 rounded-none border-x-0 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none' : undefined}
+            <Input id={`qty-${row.localId}`} type="number" inputMode="decimal" min="0" step="any" value={row.quantity}
+              aria-invalid={hasQuantityError} aria-describedby={hasQuantityError ? errorId : undefined}
+              className={row.isPicked ? 'w-14 rounded-none min-[350px]:w-16 border-x-0 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none' : undefined}
               // Typing 2 should replace the 1, not make 12.
-              onFocus={(e) => e.target.select()}
+              onFocus={(e) => { e.target.select(); setIsTypingQuantity(true); }}
+              onBlur={() => { setIsTypingQuantity(false); setHasLeftQuantity(true); }}
               onChange={(e) => onChange({ quantity: e.target.value })} />
             {row.isPicked && (
               <Button type="button" variant="outline" size="icon" className="h-13 rounded-l-none border-input" aria-label={`One more ${row.name}`}
-                onClick={() => onChange({ quantity: String(quantity + 1) })}>
+                onClick={() => onChange({ quantity: changeQuantity(row.quantity, 1) })}>
                 <Plus className="h-5 w-5" />
               </Button>
             )}
@@ -79,6 +89,8 @@ export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, onC
             onChange={(e) => onChange({ unitPriceMajor: e.target.value })} />
         </div>
       </div>
+
+      {hasQuantityError && <p id={errorId} role="alert" className="mt-2 text-sm text-destructive">Enter a quantity above 0, like 1 or 0.5.</p>}
 
       {canSaveAsProduct && (
         <label className="mt-2 -mb-2 flex min-h-12 items-center gap-3 font-medium">

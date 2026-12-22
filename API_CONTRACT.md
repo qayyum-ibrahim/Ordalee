@@ -28,6 +28,8 @@ PATCH  /businesses/:id
 ## Receipts
 POST   /businesses/:businessId/receipts
   Body: { clientReceiptId, customerName?, items[], discountType?, discountValue?, notes?, paymentMethod, clientCreatedAt }
+  An item's quantity can be a part, like 0.6 or 0.006, but must be above 0.
+  Each line total is rounded to a whole kobo.
   Idempotent on clientReceiptId — if a receipt with that clientReceiptId
   already exists for this business, return the existing one (200) instead
   of creating a duplicate. This is what makes retried offline syncs safe.

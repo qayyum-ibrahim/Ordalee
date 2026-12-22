@@ -7,13 +7,19 @@ export interface ReceiptTotals {
   totalMinor: number;
 }
 
+// Rounded to a whole kobo, because the quantity can be a part, like 0.333.
+// Keep in step with calculateLineTotal in the backend.
+export function calculateLineTotal(quantity: number, unitPriceMinor: number): number {
+  return Math.round(quantity * unitPriceMinor);
+}
+
 export function calculateTotals(
   items: ReceiptItemInput[],
   discountType: DiscountType | undefined,
   discountValue: number | undefined,
   taxPercentage: number
 ): ReceiptTotals {
-  const subtotalMinor = items.reduce((sum, item) => sum + item.quantity * item.unitPriceMinor, 0);
+  const subtotalMinor = items.reduce((sum, item) => sum + calculateLineTotal(item.quantity, item.unitPriceMinor), 0);
 
   let discountAmountMinor = 0;
   if (discountType === 'flat' && discountValue) {

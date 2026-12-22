@@ -15,6 +15,7 @@ import { MAX_PRODUCT_NAME, productNameKey } from '@/features/products/utils/prod
 import { cn } from '@/lib/utils';
 import { ItemRow, ReceiptItemFields } from './ReceiptItemFields';
 import { calculateTotals } from '../utils/calculateTotals';
+import { changeQuantity, parseQuantity } from '../utils/quantity';
 import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import { CreateReceiptInput, DiscountType, PaymentMethod } from '../api/receiptsApi';
 
@@ -44,6 +45,7 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
   const [rows, setRows] = useState<ItemRow[]>(() => [emptyRow()]);
   // With saved products, the empty item box waits until it is asked for.
   const [isTyping, setIsTyping] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
   const [discountType, setDiscountType] = useState<DiscountType | 'none'>('none');
   const [discountValue, setDiscountValue] = useState('');
   const [notes, setNotes] = useState('');
@@ -68,7 +70,7 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
     setRows((prev) => {
       // A second tap means one more, even if the price was changed.
       const same = prev.find((row) => productNameKey(row.name) === product.key);
-      if (same) return prev.map((row) => (row === same ? { ...row, quantity: String((Number(row.quantity) || 0) + 1) } : row));
+      if (same) return prev.map((row) => (row === same ? { ...row, quantity: changeQuantity(row.quantity, 1) } : row));
       const picked: ItemRow = { ...emptyRow(), name: product.name, unitPriceMajor: String(product.priceMinor / 100), isPicked: true };
       return [...prev.filter((row) => !isBlank(row)), picked];
     });
@@ -78,7 +80,7 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
   const visibleRows = products.length > 0 && !isTyping ? rows.filter((row) => !isBlank(row)) : rows;
   const productKeys = useMemo(() => new Set(products.map((product) => product.key)), [products]);
   const quantities = useMemo(
-    () => new Map(rows.filter((row) => !isBlank(row)).map((row) => [productNameKey(row.name), Number(row.quantity) || 0])),
+    () => new Map(rows.filter((row) => !isBlank(row)).map((row) => [productNameKey(row.name), parseQuantity(row.quantity) ?? 0])),
     [rows]
   );
 
@@ -90,10 +92,11 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
   const parsedItems = useMemo(
     () =>
       rows
-        .filter((row) => row.name.trim() && Number(row.quantity) > 0)
+        .filter((row) => row.name.trim())
+        // A quantity still being typed counts as 0. handleSubmit stops it.
         .map((row) => ({
           name: row.name.trim(),
-          quantity: Number(row.quantity),
+          quantity: parseQuantity(row.quantity) ?? 0,
           unitPriceMinor: Math.round(Number(row.unitPriceMajor || 0) * 100),
         })),
     [rows]
@@ -119,6 +122,15 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
+    const badRow = rows.find((row) => row.name.trim() && parseQuantity(row.quantity) === null);
+    if (badRow) {
+      setShowErrors(true);
+      const box = document.getElementById(`qty-${badRow.localId}`);
+      box?.focus();
+      // Away from the Save panel, which would cover the message.
+      box?.scrollIntoView({ block: 'center' });
+      return;
+    }
     const newProducts = new Map<string, ProductInput>();
     for (const row of rows) {
       if (row.saveAsProduct && canSaveAsProduct(row)) {
@@ -156,7 +168,7 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
           <div className="space-y-3">
             {visibleRows.map((row, i) => (
               <ReceiptItemFields key={row.localId} row={row} label={visibleRows.length > 1 ? `Item ${i + 1}` : 'Item name'}
-                canRemove={rows.length > 1 || !isBlank(row)} canSaveAsProduct={canSaveAsProduct(row)}
+                canRemove={rows.length > 1 || !isBlank(row)} canSaveAsProduct={canSaveAsProduct(row)} showErrors={showErrors}
                 onChange={(patch) => updateRow(row.localId, patch)} onRemove={() => removeRow(row.localId)}
                 onFocus={() => { if (!row.isPicked) setIsTyping(true); }} />
             ))}
