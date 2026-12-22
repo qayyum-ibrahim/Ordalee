@@ -8,9 +8,11 @@ import { queryClient } from '@/lib/services/queryClient';
 
 const MAX_ATTEMPTS = 5;
 
-export async function syncPendingReceipt(clientReceiptId: string, business: Business): Promise<void> {
+// Returns false when the server could not be reached, so there is no point in
+// trying the next receipt yet.
+async function syncPendingReceipt(clientReceiptId: string, business: Business): Promise<boolean> {
   const pending = await offlineDb.pendingReceipts.get(clientReceiptId);
-  if (!pending || pending.syncStatus === 'syncing') return;
+  if (!pending || pending.syncStatus === 'syncing') return true;
 
   await offlineDb.pendingReceipts.update(clientReceiptId, { syncStatus: 'syncing' });
 
@@ -34,6 +36,7 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
     queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
     queryClient.invalidateQueries({ queryKey: ['products', business._id] }); // Most sold may have changed
     window.dispatchEvent(new CustomEvent('receipt-synced', { detail: { clientReceiptId, receipt: synced } }));
+    return true;
   } catch (error) {
     // No internet, a sleeping server or an ended login says nothing about
     // the receipt. Only count it when the server refused the receipt itself.
@@ -45,6 +48,7 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
       attempts,
       lastError: error instanceof Error ? error.message : 'Unknown error',
     });
+    return isRefused;
   }
 }
 
@@ -59,15 +63,30 @@ export async function releaseInterruptedSyncs(): Promise<void> {
   await offlineDb.pendingReceipts.where('syncStatus').equals('syncing').modify({ syncStatus: 'pending' });
 }
 
+let isRunning = false;
+let isWanted = false;
+
+// Sends receipts one at a time, oldest first. The server numbers them in the
+// order they arrive, and the customer may already have a PDF with the number
+// this device gave, so the two orders must be the same.
 export async function syncAllPending(business: Business): Promise<void> {
   void syncPendingProducts(business._id);
-  const pending = await offlineDb.pendingReceipts
-    .where('businessId').equals(business._id)
-    .and((r) => r.syncStatus !== 'syncing')
-    .toArray();
 
-  for (const receipt of pending) {
-    await syncPendingReceipt(receipt.clientReceiptId, business);
+  // Asked again while running: go round once more at the end, never at the
+  // same time.
+  isWanted = true;
+  if (isRunning) return;
+  isRunning = true;
+  try {
+    while (isWanted) {
+      isWanted = false;
+      const pending = await offlineDb.pendingReceipts.where('businessId').equals(business._id).sortBy('createdAt');
+      for (const receipt of pending) {
+        if (!(await syncPendingReceipt(receipt.clientReceiptId, business))) return;
+      }
+    }
+  } finally {
+    isRunning = false;
   }
 }
 

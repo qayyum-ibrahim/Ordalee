@@ -2,7 +2,7 @@ import { offlineDb } from '@/lib/offline/db';
 import { CreateReceiptInput } from '../api/receiptsApi';
 import { Business } from '@/features/business/api/businessApi';
 import { getNextProvisionalReceiptNumber } from './provisionalReceiptNumber';
-import { syncPendingReceipt } from './syncEngine';
+import { syncAllPending } from './syncEngine';
 
 export async function createReceiptOffline(
   business: Business,
@@ -27,7 +27,8 @@ export async function createReceiptOffline(
 
   // Fire-and-forget — the caller navigates immediately using only local
   // data. Whether this succeeds or not happens entirely in the background.
-  void syncPendingReceipt(clientReceiptId, business);
+  // Older receipts still waiting go first.
+  void syncAllPending(business);
 
   return { clientReceiptId, provisionalReceiptNumber };
 }
