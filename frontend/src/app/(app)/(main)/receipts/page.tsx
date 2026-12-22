@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ChipGroup } from '@/components/ui/chip';
+import { DateInput } from '@/components/ui/date-input';
+import { Label } from '@/components/ui/label';
 import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { startOfBusinessDay, startOfBusinessWeek, startOfBusinessMonth } from '@/lib/utils/businessTime';
@@ -27,11 +29,13 @@ const PRESETS: { value: FilterPreset; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function dayLabel(iso: string): string {
   const day = startOfBusinessDay(new Date(iso)).getTime();
   const today = startOfBusinessDay(new Date()).getTime();
   if (day === today) return 'Today';
-  if (day === today - 24 * 60 * 60 * 1000) return 'Yesterday';
+  if (day === today - DAY_MS) return 'Yesterday';
   const isThisYear = new Date(iso).getFullYear() === new Date().getFullYear();
   return new Date(iso).toLocaleDateString('en-NG', {
     day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric', timeZone: 'Africa/Lagos',
@@ -50,26 +54,37 @@ function groupByDay(receipts: Receipt[]): { label: string; receipts: Receipt[] }
   return groups;
 }
 
+// A day as a date box wants it, e.g. 2026-12-22.
+function dayValue(daysAgo: number): string {
+  return new Date(Date.now() - daysAgo * DAY_MS).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+}
+
+function dateRange(preset: FilterPreset, fromDay: string, toDay: string): { from?: string; to?: string } {
+  const now = new Date();
+  if (preset === 'today') return { from: startOfBusinessDay(now).toISOString() };
+  if (preset === 'week') return { from: startOfBusinessWeek(now).toISOString() };
+  if (preset === 'month') return { from: startOfBusinessMonth(now).toISOString() };
+  if (preset === 'all') return {};
+
+  // Either box can be empty, and the two days can be picked in any order.
+  const [first, last] = fromDay && toDay && fromDay > toDay ? [toDay, fromDay] : [fromDay, toDay];
+  return {
+    from: first ? startOfBusinessDay(new Date(first)).toISOString() : undefined,
+    // Up to the last moment of the last day.
+    to: last ? new Date(startOfBusinessDay(new Date(last)).getTime() + DAY_MS - 1).toISOString() : undefined,
+  };
+}
+
 export default function ReceiptsListPage() {
   const { data: business } = useMyBusiness();
   const [search, setSearch] = useState('');
   const [preset, setPreset] = useState<FilterPreset>('all');
-  const [customDate, setCustomDate] = useState('');
+  const [fromDay, setFromDay] = useState(() => dayValue(6)); // The last 7 days
+  const [toDay, setToDay] = useState(() => dayValue(0));
   const [page, setPage] = useState(1);
   const pending = usePendingReceipts(business?._id);
 
-  const from = (() => {
-    const now = new Date();
-    if (preset === 'today') return startOfBusinessDay(now).toISOString();
-    if (preset === 'week') return startOfBusinessWeek(now).toISOString();
-    if (preset === 'month') return startOfBusinessMonth(now).toISOString();
-    if (preset === 'custom' && customDate) return startOfBusinessDay(new Date(customDate)).toISOString();
-    return undefined;
-  })();
-
-  const to = preset === 'custom' && customDate
-    ? new Date(startOfBusinessDay(new Date(customDate)).getTime() + 24 * 60 * 60 * 1000).toISOString()
-    : undefined;
+  const { from, to } = dateRange(preset, fromDay, toDay);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['receipts', business?._id, { search, from, to, page }],
@@ -86,7 +101,6 @@ export default function ReceiptsListPage() {
   const showPending = preset === 'all' && !search && page === 1;
   const visiblePending = showPending ? pending : [];
   const receipts = data?.receipts ?? [];
-  const isFiltered = !!search || preset !== 'all';
 
   return (
     <div className="px-5 pt-6 md:px-0 md:pt-0">
@@ -101,8 +115,16 @@ export default function ReceiptsListPage() {
       <ChipGroup label="Date" options={PRESETS} value={preset} scroll onChange={(value) => { setPreset(value); setPage(1); }} />
 
       {preset === 'custom' && (
-        <Input type="date" aria-label="Choose a date" className="mt-3" value={customDate}
-          onChange={(e) => { setCustomDate(e.target.value); setPage(1); }} />
+        <div className="mt-3 grid gap-3 min-[350px]:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="fromDay">From</Label>
+            <DateInput id="fromDay" max={dayValue(0)} value={fromDay} onChange={(e) => { setFromDay(e.target.value); setPage(1); }} />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="toDay">To</Label>
+            <DateInput id="toDay" max={dayValue(0)} value={toDay} onChange={(e) => { setToDay(e.target.value); setPage(1); }} />
+          </div>
+        </div>
       )}
 
       <div className="mt-5 space-y-5">
@@ -126,7 +148,7 @@ export default function ReceiptsListPage() {
           <LoadError message="We couldn't load your receipts." onRetry={() => void refetch()} />
         ) : receipts.length === 0 && visiblePending.length === 0 ? (
           <Card className="p-6 text-center text-muted-foreground">
-            {isFiltered ? 'No receipts match this search.' : 'Your receipts will show here.'}
+            {search ? 'No receipts match this search.' : preset !== 'all' ? 'No receipts on these dates.' : 'Your receipts will show here.'}
           </Card>
         ) : (
           groupByDay(receipts).map((group) => (
