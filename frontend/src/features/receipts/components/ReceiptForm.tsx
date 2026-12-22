@@ -7,23 +7,22 @@ import { Label } from '@/components/ui/label';
 import { ChipGroup } from '@/components/ui/chip';
 import { FitMoney, Money } from '@/components/ui/money';
 import { Textarea } from '@/components/ui/textarea';
-import { Card } from '@/components/ui/card';
-import { Plus, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { ProductInput } from '@/features/products/api/productsApi';
+import { ProductPicker } from '@/features/products/components/ProductPicker';
+import { ProductOption } from '@/features/products/hooks/useProducts';
+import { MAX_PRODUCT_NAME, productNameKey } from '@/features/products/utils/productName';
+import { cn } from '@/lib/utils';
+import { ItemRow, ReceiptItemFields } from './ReceiptItemFields';
 import { calculateTotals } from '../utils/calculateTotals';
 import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import { CreateReceiptInput, DiscountType, PaymentMethod } from '../api/receiptsApi';
 
-interface ItemRow {
-  localId: string;
-  name: string;
-  quantity: string;
-  unitPriceMajor: string;
-}
-
 interface ReceiptFormProps {
   currency: string;
   taxPercentage: number;
-  onSubmit: (input: Omit<CreateReceiptInput, 'clientReceiptId'>) => void;
+  products: ProductOption[];
+  onSubmit: (input: Omit<CreateReceiptInput, 'clientReceiptId'>, newProducts: ProductInput[]) => void;
   isPending: boolean;
 }
 
@@ -31,14 +30,20 @@ function emptyRow(): ItemRow {
   return { localId: crypto.randomUUID(), name: '', quantity: '1', unitPriceMajor: '' };
 }
 
+function isBlank(row: ItemRow): boolean {
+  return !row.name.trim() && !row.unitPriceMajor;
+}
+
 const DISCOUNT_TYPES: { value: DiscountType; label: string }[] = [
   { value: 'flat', label: 'Amount' },
   { value: 'percentage', label: 'Percent' },
 ];
 
-export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: ReceiptFormProps) {
+export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPending }: ReceiptFormProps) {
   const [customerName, setCustomerName] = useState('');
-  const [rows, setRows] = useState<ItemRow[]>([emptyRow()]);
+  const [rows, setRows] = useState<ItemRow[]>(() => [emptyRow()]);
+  // With saved products, the empty item box waits until it is asked for.
+  const [isTyping, setIsTyping] = useState(false);
   const [discountType, setDiscountType] = useState<DiscountType | 'none'>('none');
   const [discountValue, setDiscountValue] = useState('');
   const [notes, setNotes] = useState('');
@@ -48,11 +53,38 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
   function updateRow(localId: string, patch: Partial<ItemRow>) {
     setRows((prev) => prev.map((row) => (row.localId === localId ? { ...row, ...patch } : row)));
   }
-  function addRow() {
-    setRows((prev) => [...prev, emptyRow()]);
+  function typeItem() {
+    setIsTyping(true);
+    setRows((prev) => [...prev.filter((row) => !isBlank(row)), { ...emptyRow(), focusOnShow: true }]);
   }
   function removeRow(localId: string) {
-    setRows((prev) => (prev.length > 1 ? prev.filter((row) => row.localId !== localId) : prev));
+    setRows((prev) => {
+      const rest = prev.filter((row) => row.localId !== localId);
+      return rest.length > 0 ? rest : [emptyRow()];
+    });
+    setIsTyping(false);
+  }
+  function pickProduct(product: ProductOption) {
+    setRows((prev) => {
+      // A second tap means one more, even if the price was changed.
+      const same = prev.find((row) => productNameKey(row.name) === product.key);
+      if (same) return prev.map((row) => (row === same ? { ...row, quantity: String((Number(row.quantity) || 0) + 1) } : row));
+      const picked: ItemRow = { ...emptyRow(), name: product.name, unitPriceMajor: String(product.priceMinor / 100), isPicked: true };
+      return [...prev.filter((row) => !isBlank(row)), picked];
+    });
+    setIsTyping(false);
+  }
+
+  const visibleRows = products.length > 0 && !isTyping ? rows.filter((row) => !isBlank(row)) : rows;
+  const productKeys = useMemo(() => new Set(products.map((product) => product.key)), [products]);
+  const quantities = useMemo(
+    () => new Map(rows.filter((row) => !isBlank(row)).map((row) => [productNameKey(row.name), Number(row.quantity) || 0])),
+    [rows]
+  );
+
+  function canSaveAsProduct(row: ItemRow): boolean {
+    const key = productNameKey(row.name);
+    return !row.isPicked && !!key && key.length <= MAX_PRODUCT_NAME && Number(row.unitPriceMajor) > 0 && !productKeys.has(key);
   }
 
   const parsedItems = useMemo(
@@ -87,6 +119,12 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
+    const newProducts = new Map<string, ProductInput>();
+    for (const row of rows) {
+      if (row.saveAsProduct && canSaveAsProduct(row)) {
+        newProducts.set(productNameKey(row.name), { name: row.name, priceMinor: Math.round(Number(row.unitPriceMajor) * 100) });
+      }
+    }
     onSubmit({
       customerName: customerName.trim() || undefined,
       items: parsedItems,
@@ -95,7 +133,7 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
       notes: notes.trim() || undefined,
       paymentMethod,
       clientCreatedAt: new Date().toISOString(),
-    });
+    }, [...newProducts.values()]);
   }
 
   return (
@@ -106,42 +144,27 @@ export function ReceiptForm({ currency, taxPercentage, onSubmit, isPending }: Re
           <Input id="customerName" autoComplete="off" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
         </div>
 
-        <fieldset>
+        {products.length > 0 && (
+          <section>
+            <h2 className="label-caps mb-2 text-muted-foreground">Your products</h2>
+            <ProductPicker products={products} currency={currency} quantities={quantities} onPick={pickProduct} />
+          </section>
+        )}
+
+        <fieldset className="min-w-0">
           <legend className="label-caps mb-2 text-muted-foreground">Items</legend>
           <div className="space-y-3">
-            {rows.map((row, i) => (
-              <Card key={row.localId} className="p-4">
-                <div className="flex items-end gap-1">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <Label htmlFor={`name-${row.localId}`}>{rows.length > 1 ? `Item ${i + 1}` : 'Item name'}</Label>
-                    <Input id={`name-${row.localId}`} autoComplete="off" value={row.name}
-                      onChange={(e) => updateRow(row.localId, { name: e.target.value })} />
-                  </div>
-                  {rows.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon" className="-mr-2 text-muted-foreground" aria-label={`Remove item ${i + 1}`}
-                      onClick={() => removeRow(row.localId)}>
-                      <X className="h-5 w-5" />
-                    </Button>
-                  )}
-                </div>
-                <div className="mt-3 grid grid-cols-[1fr_2fr] gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`qty-${row.localId}`}>Quantity</Label>
-                    <Input id={`qty-${row.localId}`} type="number" inputMode="numeric" min="1" value={row.quantity}
-                      // Typing 2 should replace the 1, not make 12.
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => updateRow(row.localId, { quantity: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`price-${row.localId}`}>Price each</Label>
-                    <Input id={`price-${row.localId}`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={row.unitPriceMajor}
-                      onChange={(e) => updateRow(row.localId, { unitPriceMajor: e.target.value })} />
-                  </div>
-                </div>
-              </Card>
+            {visibleRows.map((row, i) => (
+              <ReceiptItemFields key={row.localId} row={row} label={visibleRows.length > 1 ? `Item ${i + 1}` : 'Item name'}
+                canRemove={rows.length > 1 || !isBlank(row)} canSaveAsProduct={canSaveAsProduct(row)}
+                onChange={(patch) => updateRow(row.localId, patch)} onRemove={() => removeRow(row.localId)}
+                onFocus={() => { if (!row.isPicked) setIsTyping(true); }} />
             ))}
           </div>
-          <Button type="button" variant="outline" className="mt-3 w-full" onClick={addRow}><Plus className="h-5 w-5" />Add item</Button>
+          {visibleRows.length === 0 && <p className="mb-3 text-muted-foreground">Tap a product to add it.</p>}
+          <Button type="button" variant="outline" className={cn('w-full', visibleRows.length > 0 && 'mt-3')} onClick={typeItem}>
+            <Plus className="h-5 w-5" />{products.length > 0 ? 'Type another item' : 'Add item'}
+          </Button>
         </fieldset>
 
         <div>

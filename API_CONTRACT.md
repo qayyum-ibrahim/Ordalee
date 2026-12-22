@@ -38,6 +38,19 @@ GET    /businesses/:businessId/receipts
 GET    /businesses/:businessId/receipts/:id
 GET    /businesses/:businessId/receipts/:id/pdf   (server-side backup copy)
 
+## Products
+Things a business sells often. Receipts keep their own copy of the name and
+price, so changing or removing a product never changes an old receipt.
+
+GET    /businesses/:businessId/products
+  Returns: products[] of { _id, clientProductId, name, priceMinor, timesSold },
+           most sold in the last 90 days first
+POST   /businesses/:businessId/products       { clientProductId, name, priceMinor }
+  Idempotent on clientProductId. 409 PRODUCT_EXISTS if the name is used,
+  ignoring capital letters and extra spaces. 409 PRODUCT_LIMIT above 500.
+PATCH  /businesses/:businessId/products/:id   { name, priceMinor }
+DELETE /businesses/:businessId/products/:id
+
 ## Dashboard
 GET    /businesses/:businessId/dashboard
   Returns: todayRevenueMinor, weekRevenueMinor, monthRevenueMinor,

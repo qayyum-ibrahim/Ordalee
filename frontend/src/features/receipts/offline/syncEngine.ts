@@ -3,6 +3,7 @@ import { offlineDb } from '@/lib/offline/db';
 import { createReceiptRequest } from '../api/receiptsApi';
 import { reconcileSequence } from './provisionalReceiptNumber';
 import { Business } from '@/features/business/api/businessApi';
+import { syncPendingProducts } from '@/features/products/offline/productSync';
 import { queryClient } from '@/lib/services/queryClient';
 
 const MAX_ATTEMPTS = 5;
@@ -31,6 +32,7 @@ export async function syncPendingReceipt(clientReceiptId: string, business: Busi
     await offlineDb.pendingReceipts.delete(clientReceiptId);
     queryClient.invalidateQueries({ queryKey: ['receipts', business._id] });
     queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
+    queryClient.invalidateQueries({ queryKey: ['products', business._id] }); // Most sold may have changed
     window.dispatchEvent(new CustomEvent('receipt-synced', { detail: { clientReceiptId, receipt: synced } }));
   } catch (error) {
     // No internet, a sleeping server or an ended login says nothing about
@@ -58,6 +60,7 @@ export async function releaseInterruptedSyncs(): Promise<void> {
 }
 
 export async function syncAllPending(business: Business): Promise<void> {
+  void syncPendingProducts(business._id);
   const pending = await offlineDb.pendingReceipts
     .where('businessId').equals(business._id)
     .and((r) => r.syncStatus !== 'syncing')

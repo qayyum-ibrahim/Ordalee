@@ -1,8 +1,9 @@
-import { House, ReceiptText, Settings } from 'lucide-react';
+import { House, Package, ReceiptText, Settings } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { href: '/dashboard', label: 'Home', icon: House },
   { href: '/receipts', label: 'Receipts', icon: ReceiptText },
+  { href: '/products', label: 'Products', icon: Package },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 

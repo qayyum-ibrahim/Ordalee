@@ -7,7 +7,8 @@ import { isFocusScreen } from './navItems';
 
 export function NewReceiptFab() {
   const pathname = usePathname();
-  if (isFocusScreen(pathname)) return null;
+  // On Products, a plus button would look like "add product".
+  if (isFocusScreen(pathname) || pathname.startsWith('/products')) return null;
 
   return (
     <Link href="/receipts/new" aria-label="New receipt"

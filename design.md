@@ -114,7 +114,8 @@ POS, Other). Chips replace the payment dropdown: one tap instead of two.
 right. Rows sit in one white card with dividers, not in separate boxes. Voided
 rows have a line through the amount and the word "Voided".
 
-**Bottom bar.** Home, Receipts, Settings, with the New receipt button above it.
+**Bottom bar.** Home, Receipts, Products, Settings, with the New receipt
+button above it.
 
 ## 7. Screens
 
@@ -126,7 +127,7 @@ with the phone number already filled in.
 **Home.** Hero: business name, today's sales, number of receipts today. The
 overlapping card shows this week and this month. Recent receipts below.
 
-**New receipt.** Customer, items, payment chips, discount, notes. The total and
+**New receipt.** Customer, saved products, items, payment chips, discount, notes. The total and
 the Save button stay fixed at the bottom so they are always visible.
 
 **Receipt.** Hero: status, customer, receipt number. The overlapping card shows
@@ -135,6 +136,9 @@ the torn edge. Share on WhatsApp is the primary button and Download is
 secondary. Void sits below, on its own.
 
 **Receipts.** Search, date chips, then rows grouped by day.
+
+**Products.** Name and usual price. On a new receipt, the six most sold show as
+buttons: one tap adds one. The price can be changed on that receipt only.
 
 **Settings.** Groups: business, login phone number, logo, log out.
 

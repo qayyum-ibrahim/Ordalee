@@ -14,6 +14,14 @@ export interface PendingReceipt {
   createdAt: string;
 }
 
+// A product added on this device that the server doesn't have yet.
+export interface PendingProduct {
+  clientProductId: string; // primary key
+  businessId: string;
+  name: string;
+  priceMinor: number;
+}
+
 export interface CachedSequence {
   businessId: string; // primary key
   receiptPrefix: string;
@@ -23,6 +31,7 @@ export interface CachedSequence {
 class OrdaleeDB extends Dexie {
   pendingReceipts!: Table<PendingReceipt, string>;
   cachedSequences!: Table<CachedSequence, string>;
+  pendingProducts!: Table<PendingProduct, string>;
 
   constructor() {
     super('ordalee-offline');
@@ -30,6 +39,8 @@ class OrdaleeDB extends Dexie {
       pendingReceipts: 'clientReceiptId, businessId, syncStatus',
       cachedSequences: 'businessId',
     });
+    // Adds a table. Receipts already waiting on the device are kept.
+    this.version(2).stores({ pendingProducts: 'clientProductId, businessId' });
   }
 }
 

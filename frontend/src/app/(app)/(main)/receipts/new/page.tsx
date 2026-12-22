@@ -8,21 +8,27 @@ import { CreateReceiptInput } from '@/features/receipts/api/receiptsApi';
 import { ReceiptForm } from '@/features/receipts/components/ReceiptForm';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { createReceiptOffline } from '@/features/receipts/offline/createReceiptOffline';
+import { ProductInput } from '@/features/products/api/productsApi';
+import { useProducts } from '@/features/products/hooks/useProducts';
+import { addProducts } from '@/features/products/offline/productSync';
 import { deviceReceiptLink } from '@/features/receipts/utils/receiptLinks';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function NewReceiptPage() {
   const router = useRouter();
   const { data: business, isLoading: businessLoading } = useMyBusiness();
+  const { products } = useProducts(business?._id);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState(false);
 
-  async function handleSubmit(input: Omit<CreateReceiptInput, 'clientReceiptId'>) {
+  async function handleSubmit(input: Omit<CreateReceiptInput, 'clientReceiptId'>, newProducts: ProductInput[]) {
     if (!business) return;
     setIsSaving(true);
     setError(false);
     try {
       const { clientReceiptId } = await createReceiptOffline(business, input);
+      // The sale matters most: a product that can't be saved must not stop it.
+      await addProducts(business._id, newProducts).catch(() => {});
       router.push(deviceReceiptLink(clientReceiptId));
     } catch {
       setError(true);
@@ -42,7 +48,7 @@ export default function NewReceiptPage() {
         <h1 className="text-xl font-semibold">New receipt</h1>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-destructive-soft p-3 text-destructive">Couldn&apos;t save the receipt. Try again.</p>}
-      <ReceiptForm currency={business.currency} taxPercentage={business.taxPercentage}
+      <ReceiptForm currency={business.currency} taxPercentage={business.taxPercentage} products={products}
         onSubmit={handleSubmit} isPending={isSaving} />
     </div>
   );
