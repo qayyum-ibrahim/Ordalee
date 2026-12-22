@@ -12,6 +12,7 @@ import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { BusinessForm } from '@/features/business/components/BusinessForm';
 import { BusinessLogo } from '@/features/business/components/BusinessLogo';
 import { LogoUpload } from '@/features/business/components/LogoUpload';
+import { InstallButton } from '@/features/install/InstallButton';
 import { LoginPhoneCard } from '@/features/auth/components/LoginPhoneCard';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -102,6 +103,8 @@ export default function SettingsPage() {
         <h2 className="label-caps mb-2 text-muted-foreground">Login</h2>
         <LoginPhoneCard />
       </section>
+
+      <InstallButton className="w-full" />
 
       <Button variant="outline" className="w-full" disabled={logoutMutation.isPending} onClick={handleLogoutClick}>
         <LogOut className="h-5 w-5" />{logoutMutation.isPending ? 'Logging out…' : 'Log out'}

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { LoadError } from '@/components/ui/load-error';
 import { FitMoney } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
+import { InstallCard } from '@/features/install/InstallCard';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { useDashboardStats } from '@/features/dashboard/hooks/useDashboardStats';
 import { startOfBusinessDay } from '@/lib/utils/businessTime';
@@ -68,6 +69,7 @@ export default function DashboardPage() {
             </div>
           </Card>
         )}
+        <InstallCard className="px-5 pt-5" />
       </div>
 
       <section className="px-5 pt-6 md:px-0 md:pt-0">

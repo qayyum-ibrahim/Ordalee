@@ -4,7 +4,6 @@ import { NewReceiptFab } from '@/components/layout/NewReceiptFab';
 import { OfflineBar } from '@/components/layout/OfflineBar';
 import { OfflineToastListener } from '@/components/layout/OfflineToastListener';
 import { SideNav } from '@/components/layout/SideNav';
-import { Toaster } from '@/components/ui/sonner';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -17,7 +16,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <NewReceiptFab />
       <BottomNav />
       <OfflineToastListener />
-      <Toaster position="bottom-center" mobileOffset={{ bottom: 100 }} />
     </RequireBusiness>
   );
 }
