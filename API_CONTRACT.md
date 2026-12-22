@@ -28,6 +28,10 @@ PATCH  /businesses/:id
 ## Receipts
 POST   /businesses/:businessId/receipts
   Body: { clientReceiptId, customerName?, items[], discountType?, discountValue?, notes?, paymentMethod, clientCreatedAt }
+  For a sale on credit, also send paidNowMinor (0 or more), customerName, and
+  customerId? or customerPhone?. The rest of the total becomes creditMinor.
+  Without paidNowMinor the sale is paid in full.
+  Every receipt in an answer has owedMinor: what is still owed on it today.
   An item's quantity can be a part, like 0.6 or 0.006, but must be above 0.
   Each line total is rounded to a whole kobo.
   Idempotent on clientReceiptId — if a receipt with that clientReceiptId
@@ -52,6 +56,20 @@ POST   /businesses/:businessId/products       { clientProductId, name, priceMino
   ignoring capital letters and extra spaces. 409 PRODUCT_LIMIT above 500.
 PATCH  /businesses/:businessId/products/:id   { name, priceMinor }
 DELETE /businesses/:businessId/products/:id
+
+## Customers and payments
+People who bought on credit. A customer is known by name and phone together.
+What they owe is always added up from receipts and payments, never stored.
+Payments clear the oldest debt first. owedMinor below 0 means paid in advance.
+
+GET    /businesses/:businessId/customers       -> { asOf, customers[] of { _id, name, phone, owedMinor } }
+GET    /businesses/:businessId/customers/:id   -> { asOf, customer, receipts[], payments[] }
+PATCH  /businesses/:businessId/customers/:id   { name, phone? } (409 CUSTOMER_EXISTS)
+POST   /businesses/:businessId/payments
+  Body: { clientPaymentId, customerId? or customerName + customerPhone?, amountMinor, method, clientCreatedAt }
+  Idempotent on clientPaymentId.
+PATCH  /businesses/:businessId/payments/:id/cancel
+  Payments are never edited or deleted. A mistake is cancelled.
 
 ## Dashboard
 GET    /businesses/:businessId/dashboard

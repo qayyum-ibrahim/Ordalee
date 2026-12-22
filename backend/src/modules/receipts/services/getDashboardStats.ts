@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Receipt } from '../models/Receipt.model';
+import { IReceipt, Receipt } from '../models/Receipt.model';
 import { startOfBusinessDay, startOfBusinessWeek, startOfBusinessMonth } from '../../../shared/utils/businessTime';
 
 export interface DashboardStats {
@@ -7,7 +7,7 @@ export interface DashboardStats {
   weekRevenueMinor: number;
   monthRevenueMinor: number;
   todayReceiptCount: number;
-  recentReceipts: unknown[];
+  recentReceipts: IReceipt[];
 }
 
 export async function getDashboardStats(businessId: string): Promise<DashboardStats> {

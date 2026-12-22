@@ -1,9 +1,11 @@
 import { getDashboardStatsRequest } from '@/features/dashboard/api/dashboardApi';
 import { listProductsRequest } from '@/features/products/api/productsApi';
+import { listCustomersRequest } from '@/features/customers/api/customersApi';
 import { listReceiptsRequest } from '../api/receiptsApi';
 
 // The service worker saves every answer it passes on. Asking for these
-// means the latest receipts, sales and products are on the device before the
+// means the latest receipts, sales, products and
+// balances are on the device before the
 // internet goes, even if their screens were not opened.
 export async function keepRecentData(businessId: string): Promise<void> {
   if (!navigator.onLine) return;
@@ -12,5 +14,6 @@ export async function keepRecentData(businessId: string): Promise<void> {
     listReceiptsRequest(businessId, { page: 1, limit: 20 }),
     getDashboardStatsRequest(businessId),
     listProductsRequest(businessId),
+    listCustomersRequest(businessId),
   ]);
 }

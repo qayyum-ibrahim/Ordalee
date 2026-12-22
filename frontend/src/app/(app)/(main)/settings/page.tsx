@@ -17,7 +17,7 @@ import { LoginPhoneCard } from '@/features/auth/components/LoginPhoneCard';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { syncAllPending, countUnsyncedReceipts } from '@/features/receipts/offline/syncEngine';
+import { syncAllPending, countUnsynced } from '@/features/receipts/offline/syncEngine';
 import { forgetLocalSession } from '@/lib/offline/localSession';
 import { getApiErrorMessage } from '@/lib/utils/apiError';
 
@@ -53,7 +53,7 @@ export default function SettingsPage() {
   async function handleLogoutClick() {
     if (!business) return;
     if (navigator.onLine) await syncAllPending(business);
-    const unsyncedCount = await countUnsyncedReceipts(business._id);
+    const unsyncedCount = await countUnsynced();
     if (unsyncedCount > 0) setPendingLogoutCount(unsyncedCount);
     else logoutMutation.mutate();
   }
@@ -113,8 +113,8 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={pendingLogoutCount !== null}
         onOpenChange={(open) => { if (!open) setPendingLogoutCount(null); }}
-        title="Unsynced receipts on this device"
-        description={`You have ${pendingLogoutCount} receipt${pendingLogoutCount === 1 ? '' : 's'} that ${pendingLogoutCount === 1 ? "hasn't" : "haven't"} synced yet. They'll stay saved on this device and sync automatically next time you log in here — nothing is deleted. Log out now?`}
+        title="Not everything has synced"
+        description={`Receipts or payments waiting to sync: ${pendingLogoutCount}. They stay saved on this device and sync the next time you log in here. Nothing is deleted. Log out now?`}
         confirmLabel="Log out anyway"
         cancelLabel="Stay logged in"
         onConfirm={() => { setPendingLogoutCount(null); logoutMutation.mutate(); }}

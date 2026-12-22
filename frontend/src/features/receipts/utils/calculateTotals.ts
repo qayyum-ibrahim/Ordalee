@@ -13,6 +13,11 @@ export function calculateLineTotal(quantity: number, unitPriceMinor: number): nu
   return Math.round(quantity * unitPriceMinor);
 }
 
+// The part that is owed. Missing `paidNowMinor` means paid in full.
+export function calculateCredit(totalMinor: number, paidNowMinor: number | undefined): number {
+  return paidNowMinor === undefined ? 0 : Math.max(0, totalMinor - paidNowMinor);
+}
+
 export function calculateTotals(
   items: ReceiptItemInput[],
   discountType: DiscountType | undefined,

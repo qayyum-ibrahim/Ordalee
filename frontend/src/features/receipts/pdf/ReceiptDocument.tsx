@@ -83,6 +83,7 @@ interface ReceiptDocumentProps {
 }
 
 export function ReceiptDocument({ receipt, business }: ReceiptDocumentProps) {
+  const owedMinor = receipt.owedMinor ?? 0;
   const date = new Date(receipt.clientCreatedAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
@@ -113,7 +114,9 @@ export function ReceiptDocument({ receipt, business }: ReceiptDocumentProps) {
           <View style={styles.totalCell}>
             <Text style={styles.label}>Total</Text>
             <Text style={styles.total}>{formatMinor(receipt.totalMinor, business.currency)}</Text>
-            <Text style={styles.summaryMeta}>Paid by: {PAYMENT_LABEL[receipt.paymentMethod]}</Text>
+            <Text style={styles.summaryMeta}>
+              {owedMinor > 0 ? `Balance to pay: ${formatMinor(owedMinor, business.currency)}` : `Paid by: ${PAYMENT_LABEL[receipt.paymentMethod]}`}
+            </Text>
           </View>
         </View>
 
@@ -154,6 +157,18 @@ export function ReceiptDocument({ receipt, business }: ReceiptDocumentProps) {
               <Text style={styles.label}>Total</Text>
               <Text style={styles.grandTotalValue}>{formatMinor(receipt.totalMinor, business.currency)}</Text>
             </View>
+            {(receipt.creditMinor ?? 0) > 0 && (
+              <>
+                <View style={[styles.totalsRow, { marginTop: 6 }]}>
+                  <Text style={styles.muted}>Paid</Text>
+                  <Text>{formatMinor(receipt.totalMinor - owedMinor, business.currency)}</Text>
+                </View>
+                <View style={styles.totalsRow}>
+                  <Text style={styles.bold}>Balance to pay</Text>
+                  <Text style={styles.bold}>{formatMinor(owedMinor, business.currency)}</Text>
+                </View>
+              </>
+            )}
           </View>
 
           {receipt.notes && (

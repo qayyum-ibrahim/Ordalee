@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, RotateCcw, Share2 } from 'lucide-react';
+import { ArrowLeft, Download, RotateCcw, Share2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Hero } from '@/components/layout/Hero';
-import { Button } from '@/components/ui/button';
+import { Button, buttonStyle } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FitMoney, Money } from '@/components/ui/money';
+import { customerKey, customerLink } from '@/features/customers/utils/customers';
 import { Business } from '@/features/business/api/businessApi';
 import { cn } from '@/lib/utils';
 import { formatMinor } from '@/lib/utils/money';
@@ -37,12 +38,17 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
   const isVoid = receipt.status === 'void';
   const status = STATUS[isVoid ? 'void' : syncStatus ?? 'saved'];
   const { currency } = business;
+  const creditMinor = receipt.creditMinor ?? 0;
+  const owedMinor = receipt.owedMinor ?? 0;
+  const paidMinor = receipt.totalMinor - owedMinor;
 
   function invalidateAfterStatusChange(updated: Receipt) {
     queryClient.setQueryData(['receipt', business._id, receipt._id], updated);
     queryClient.setQueryData(['receipt', 'by-client-id', business._id, receipt.clientReceiptId], updated);
     queryClient.invalidateQueries({ queryKey: ['receipts', business._id] });
     queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
+    queryClient.invalidateQueries({ queryKey: ['customers', business._id] });
+    queryClient.invalidateQueries({ queryKey: ['customer', business._id] });
   }
 
   const voidMutation = useMutation({
@@ -74,7 +80,7 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
           <div className="grid grid-cols-[2fr_3fr] gap-2">
             <div className="px-3 py-3">
               <p className="label-caps text-muted-foreground">Paid by</p>
-              <p className="mt-1 font-semibold">{PAYMENT_LABEL[receipt.paymentMethod]}</p>
+              <p className="mt-1 font-semibold">{creditMinor > 0 && paidMinor === 0 ? 'Not paid yet' : PAYMENT_LABEL[receipt.paymentMethod]}</p>
               <p className="text-sm text-muted-foreground">
                 {new Date(receipt.clientCreatedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
@@ -111,6 +117,15 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
               </dl>
             )}
 
+            {creditMinor > 0 && !isVoid && (
+              <dl className="mt-3 space-y-1 border-t border-border pt-3">
+                <div className="flex justify-between text-muted-foreground"><dt>Paid</dt><dd><Money minor={paidMinor} currency={currency} className="font-medium" /></dd></div>
+                <div className={cn('flex justify-between font-semibold', owedMinor > 0 ? 'text-warning' : 'text-success')}>
+                  <dt>{owedMinor > 0 ? 'Balance to pay' : 'Balance cleared'}</dt><dd><Money minor={owedMinor} currency={currency} /></dd>
+                </div>
+              </dl>
+            )}
+
             {receipt.notes && (
               <div className="mt-3 border-t border-border pt-3">
                 <p className="label-caps text-muted-foreground">Notes</p>
@@ -133,6 +148,12 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
         <Button variant="outline" className="w-full" disabled={isGenerating} onClick={() => downloadPdf(receipt, business)}>
           <Download className="h-5 w-5" />Download PDF
         </Button>
+        {creditMinor > 0 && !isVoid && (
+          <Link href={customerLink({ id: receipt.customerId, key: customerKey(receipt.customerName ?? '', receipt.customerPhone ?? '') })}
+            className={buttonStyle({ variant: 'outline', className: 'w-full' })}>
+            <Users className="h-5 w-5" />See what they owe
+          </Link>
+        )}
         {!syncStatus && (isVoid ? (
           <Button variant="ghost" className="w-full" disabled={restoreMutation.isPending} onClick={() => restoreMutation.mutate()}>
             <RotateCcw className="h-5 w-5" />{restoreMutation.isPending ? 'Restoring…' : 'Restore receipt'}
@@ -148,7 +169,7 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
         open={confirmingVoid}
         onOpenChange={setConfirmingVoid}
         title="Void this receipt?"
-        description={`${receipt.receiptNumber} will be removed from your sales totals. It stays on record and you can restore it any time.`}
+        description={`${receipt.receiptNumber} will be removed from your sales totals${creditMinor > 0 ? ', and this debt from what the customer owes' : ''}. It stays on record and you can restore it any time.`}
         confirmLabel="Void receipt"
         cancelLabel="Keep receipt"
         destructive

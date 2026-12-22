@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Money } from '@/components/ui/money';
+import { formatMinor } from '@/lib/utils/money';
 import { cn } from '@/lib/utils';
 import { Receipt } from '../api/receiptsApi';
 import { PAYMENT_LABEL } from '../utils/paymentMethods';
@@ -26,7 +27,9 @@ export function ReceiptRow({ receipt, currency, href, syncStatus }: ReceiptRowPr
             </span>
           ) : (
             <span className="block truncate text-sm text-muted-foreground">
-              {receipt.receiptNumber} · {isVoid ? 'Voided' : PAYMENT_LABEL[receipt.paymentMethod]}
+              {isVoid ? `${receipt.receiptNumber} · Voided` : receipt.owedMinor ? (
+                <span className="font-medium text-warning">Owes {formatMinor(receipt.owedMinor, currency)} · {receipt.receiptNumber}</span>
+              ) : `${receipt.receiptNumber} · ${PAYMENT_LABEL[receipt.paymentMethod]}`}
             </span>
           )}
         </span>

@@ -7,7 +7,7 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { offlineDb } from '@/lib/offline/db';
+import { countUnsynced } from '@/features/receipts/offline/syncEngine';
 import { InstallMode, openInstallPrompt, useInstallMode } from './installStore';
 
 const ICON = 'mx-0.5 inline h-5 w-5 align-text-bottom text-primary';
@@ -55,7 +55,7 @@ export function InstallButton({ variant = 'outline', className, children }: Inst
 
   async function handleClick() {
     if (mode === 'prompt') return openInstallPrompt();
-    setUnsynced(await offlineDb.pendingReceipts.count().catch(() => 0));
+    setUnsynced(await countUnsynced().catch(() => 0));
     setIsOpen(true);
   }
 
@@ -99,7 +99,7 @@ export function InstallButton({ variant = 'outline', className, children }: Inst
             )}
             {mode !== 'android' && unsynced > 0 && (
               <p role="alert" className="rounded-xl bg-warning-soft p-3 text-sm text-warning">
-                {unsynced} receipt{unsynced === 1 ? ' is' : 's are'} still waiting to sync here. Connect to the internet and let {unsynced === 1 ? 'it' : 'them'} sync before you switch.
+                Receipts or payments still waiting to sync here: {unsynced}. Connect to the internet and let them sync before you switch.
               </p>
             )}
             <div className="space-y-2">

@@ -4,6 +4,7 @@ import { createReceiptRequest } from '../api/receiptsApi';
 import { reconcileSequence } from './provisionalReceiptNumber';
 import { Business } from '@/features/business/api/businessApi';
 import { syncPendingProducts } from '@/features/products/offline/productSync';
+import { serverSupportsCredit, syncPayments } from '@/features/customers/offline/creditSync';
 import { queryClient } from '@/lib/services/queryClient';
 
 const MAX_ATTEMPTS = 5;
@@ -13,6 +14,7 @@ const MAX_ATTEMPTS = 5;
 async function syncPendingReceipt(clientReceiptId: string, business: Business): Promise<boolean> {
   const pending = await offlineDb.pendingReceipts.get(clientReceiptId);
   if (!pending || pending.syncStatus === 'syncing') return true;
+  if (pending.input.paidNowMinor !== undefined && !(await serverSupportsCredit(business._id))) return false;
 
   await offlineDb.pendingReceipts.update(clientReceiptId, { syncStatus: 'syncing' });
 
@@ -31,7 +33,11 @@ async function syncPendingReceipt(clientReceiptId: string, business: Business): 
       }));
     }
 
-    await offlineDb.pendingReceipts.delete(clientReceiptId);
+    await offlineDb.transaction('rw', offlineDb.pendingReceipts, offlineDb.creditChanges, async () => {
+      await offlineDb.pendingReceipts.delete(clientReceiptId);
+      // Counted on this device until the customer list includes it.
+      await offlineDb.creditChanges.update(clientReceiptId, { syncedAt: synced.createdAt, amountMinor: synced.creditMinor ?? 0, customerId: synced.customerId });
+    });
     queryClient.invalidateQueries({ queryKey: ['receipts', business._id] });
     queryClient.invalidateQueries({ queryKey: ['dashboard', business._id] });
     queryClient.invalidateQueries({ queryKey: ['products', business._id] }); // Most sold may have changed
@@ -84,12 +90,15 @@ export async function syncAllPending(business: Business): Promise<void> {
       for (const receipt of pending) {
         if (!(await syncPendingReceipt(receipt.clientReceiptId, business))) return;
       }
+      await syncPayments(business._id);
     }
   } finally {
     isRunning = false;
   }
 }
 
-export async function countUnsyncedReceipts(businessId: string): Promise<number> {
-  return offlineDb.pendingReceipts.where('businessId').equals(businessId).count();
+// Receipts and payments that are only on this device.
+export async function countUnsynced(): Promise<number> {
+  const payments = await offlineDb.creditChanges.filter((change) => change.kind === 'payment' && !change.syncedAt).count();
+  return payments + (await offlineDb.pendingReceipts.count());
 }

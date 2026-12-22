@@ -25,6 +25,10 @@ export interface Receipt {
   taxPercentage: number;
   taxAmountMinor: number;
   totalMinor: number;
+  customerId?: string; // Only for a sale on credit
+  customerPhone?: string; // Only on a receipt still on this device
+  creditMinor?: number; // Not paid on the day. Missing or 0 = paid in full
+  owedMinor?: number; // Still owed today
   notes?: string;
   paymentMethod: PaymentMethod;
   status: 'completed' | 'void';
@@ -42,6 +46,10 @@ export interface CreateReceiptInput {
   notes?: string;
   paymentMethod: PaymentMethod;
   clientCreatedAt: string;
+  // Only for a sale on credit
+  paidNowMinor?: number;
+  customerId?: string;
+  customerPhone?: string;
 }
 
 export async function createReceiptRequest(businessId: string, input: CreateReceiptInput): Promise<Receipt> {

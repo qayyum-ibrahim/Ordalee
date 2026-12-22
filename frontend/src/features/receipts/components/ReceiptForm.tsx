@@ -8,13 +8,16 @@ import { ChipGroup } from '@/components/ui/chip';
 import { FitMoney, Money } from '@/components/ui/money';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { CreditCustomerFields, readCreditCustomer } from '@/features/customers/components/CreditCustomerFields';
+import { Customer } from '@/features/customers/utils/customers';
 import { ProductInput } from '@/features/products/api/productsApi';
 import { ProductPicker } from '@/features/products/components/ProductPicker';
 import { ProductOption } from '@/features/products/hooks/useProducts';
 import { MAX_PRODUCT_NAME, productNameKey } from '@/features/products/utils/productName';
 import { cn } from '@/lib/utils';
 import { ItemRow, ReceiptItemFields } from './ReceiptItemFields';
-import { calculateTotals } from '../utils/calculateTotals';
+import { calculateCredit, calculateTotals } from '../utils/calculateTotals';
 import { changeQuantity, parseQuantity } from '../utils/quantity';
 import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import { CreateReceiptInput, DiscountType, PaymentMethod } from '../api/receiptsApi';
@@ -23,6 +26,7 @@ interface ReceiptFormProps {
   currency: string;
   taxPercentage: number;
   products: ProductOption[];
+  customers: Customer[];
   onSubmit: (input: Omit<CreateReceiptInput, 'clientReceiptId'>, newProducts: ProductInput[]) => void;
   isPending: boolean;
 }
@@ -35,12 +39,20 @@ function isBlank(row: ItemRow): boolean {
   return !row.name.trim() && !row.unitPriceMajor;
 }
 
+type Settlement = 'full' | 'part' | 'none';
+
+const SETTLEMENTS: { value: Settlement; label: string }[] = [
+  { value: 'full', label: 'Paid in full' },
+  { value: 'part', label: 'Part paid' },
+  { value: 'none', label: 'Not paid' },
+];
+
 const DISCOUNT_TYPES: { value: DiscountType; label: string }[] = [
   { value: 'flat', label: 'Amount' },
   { value: 'percentage', label: 'Percent' },
 ];
 
-export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPending }: ReceiptFormProps) {
+export function ReceiptForm({ currency, taxPercentage, products, customers, onSubmit, isPending }: ReceiptFormProps) {
   const [customerName, setCustomerName] = useState('');
   const [rows, setRows] = useState<ItemRow[]>(() => [emptyRow()]);
   // With saved products, the empty item box waits until it is asked for.
@@ -51,6 +63,11 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [settlement, setSettlement] = useState<Settlement>('full');
+  const [paidNow, setPaidNow] = useState('');
+  const [creditPhone, setCreditPhone] = useState('');
+  const [pickedCustomer, setPickedCustomer] = useState<Customer | null>(null);
+  const [creditError, setCreditError] = useState('');
 
   function updateRow(localId: string, patch: Partial<ItemRow>) {
     setRows((prev) => prev.map((row) => (row.localId === localId ? { ...row, ...patch } : row)));
@@ -117,6 +134,20 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
     [parsedItems, discountType, discountValueMinor, taxPercentage]
   );
 
+  const isCredit = settlement !== 'full';
+  const paidNowMinor = settlement === 'part' ? Math.max(0, Math.round(Number(paidNow || 0) * 100)) : 0;
+
+  // The rest of the sale, for the server. A string is what went wrong.
+  function readCredit(): Pick<CreateReceiptInput, 'customerName' | 'customerId' | 'customerPhone' | 'paidNowMinor'> | string {
+    if (totals.totalMinor === 0) return 'Add a price first. There is nothing to owe yet.';
+    if (settlement === 'part' && paidNowMinor === 0) return 'Enter how much they paid, or choose Not paid.';
+    if (paidNowMinor >= totals.totalMinor) return 'That covers the whole total. Choose Paid in full.';
+    const result = readCreditCustomer(customers, pickedCustomer, customerName, creditPhone);
+    if ('error' in result) return result.error;
+    const { id, name, phone } = result.customer;
+    return { customerName: name, customerId: id, customerPhone: phone, paidNowMinor };
+  }
+
   const canSubmit = parsedItems.length > 0 && !isPending;
 
   function handleSubmit(e: FormEvent) {
@@ -129,6 +160,12 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
       box?.focus();
       // Away from the Save panel, which would cover the message.
       box?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    const credit = isCredit ? readCredit() : {};
+    if (typeof credit === 'string') {
+      setCreditError(credit);
+      document.getElementById('credit-section')?.scrollIntoView({ block: 'center' });
       return;
     }
     const newProducts = new Map<string, ProductInput>();
@@ -145,16 +182,20 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
       notes: notes.trim() || undefined,
       paymentMethod,
       clientCreatedAt: new Date().toISOString(),
+      ...credit,
     }, [...newProducts.values()]);
   }
 
   return (
     <form onSubmit={handleSubmit} className="md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-8">
-      <div className="space-y-6 pb-32 md:pb-0">
-        <div className="space-y-1.5">
-          <Label htmlFor="customerName">Customer name (optional)</Label>
-          <Input id="customerName" autoComplete="off" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
-        </div>
+      <div className="space-y-6 pb-44 md:pb-0">
+        {/* On credit, the name is asked for next to what is owed. */}
+        {!isCredit && (
+          <div className="space-y-1.5">
+            <Label htmlFor="customerName">Customer name (optional)</Label>
+            <Input id="customerName" autoComplete="off" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+          </div>
+        )}
 
         {products.length > 0 && (
           <section>
@@ -179,10 +220,32 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
           </Button>
         </fieldset>
 
-        <div>
-          <p className="label-caps mb-2 text-muted-foreground">Paid by</p>
-          <ChipGroup label="Paid by" options={PAYMENT_METHODS} value={paymentMethod} onChange={setPaymentMethod} />
-        </div>
+        <section id="credit-section">
+          <h2 className="label-caps mb-2 text-muted-foreground">Payment</h2>
+          <ChipGroup label="Payment" options={SETTLEMENTS} value={settlement} onChange={(value) => { setSettlement(value); setCreditError(''); }} />
+          {isCredit && (
+            <Card className="mt-3 space-y-4 p-4">
+              {settlement === 'part' && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="paidNow">Amount paid now</Label>
+                  <Input id="paidNow" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={paidNow} onChange={(e) => { setPaidNow(e.target.value); setCreditError(''); }} />
+                </div>
+              )}
+              <CreditCustomerFields customers={customers} currency={currency} picked={pickedCustomer} name={customerName} phone={creditPhone}
+                onPick={(customer) => { setPickedCustomer(customer); setCustomerName(customer?.name ?? ''); setCreditPhone(''); setCreditError(''); }}
+                onNameChange={(name) => { setCustomerName(name); setCreditError(''); }}
+                onPhoneChange={(phone) => { setCreditPhone(phone); setCreditError(''); }} />
+              {creditError && <p role="alert" className="text-sm text-destructive">{creditError}</p>}
+            </Card>
+          )}
+        </section>
+
+        {settlement !== 'none' && (
+          <div>
+            <p className="label-caps mb-2 text-muted-foreground">Paid by</p>
+            <ChipGroup label="Paid by" options={PAYMENT_METHODS} value={paymentMethod} onChange={setPaymentMethod} />
+          </div>
+        )}
 
         {discountType !== 'none' && (
           <div>
@@ -230,6 +293,11 @@ export function ReceiptForm({ currency, taxPercentage, products, onSubmit, isPen
           <span className="label-caps pb-1.5 text-muted-foreground">Total</span>
           <div className="min-w-0 flex-1 text-right"><FitMoney minor={totals.totalMinor} currency={currency} maxRem={1.625} /></div>
         </div>
+        {isCredit && (
+          <div className="-mt-2 mb-3 flex justify-between font-semibold text-warning">
+            <span>Balance to pay</span><Money minor={calculateCredit(totals.totalMinor, paidNowMinor)} currency={currency} />
+          </div>
+        )}
         <Button type="submit" disabled={!canSubmit} className="w-full">{isPending ? 'Saving…' : 'Save receipt'}</Button>
       </div>
     </form>

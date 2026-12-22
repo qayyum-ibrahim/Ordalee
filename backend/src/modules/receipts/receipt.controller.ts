@@ -1,5 +1,7 @@
 import { Response } from 'express';
-import { Receipt } from './models/Receipt.model';
+import { IReceipt, Receipt } from './models/Receipt.model';
+import { withOwed } from '../customers/services/balances';
+import { resolveCustomer } from '../customers/services/resolveCustomer';
 import { getNextReceiptNumber } from './services/generateReceiptNumber';
 import { calculateLineTotal, calculateReceiptTotals } from './services/calculateReceiptTotals';
 import { sendSuccess, sendError } from '../../shared/utils/response';
@@ -15,6 +17,11 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+async function sendReceipt(req: BusinessScopedRequest, res: Response, receipt: IReceipt, message?: string, status = 200) {
+  const [withBalance] = await withOwed(req.business!._id, [receipt]);
+  return sendSuccess(res, withBalance, message, status);
+}
+
 export async function createReceipt(req: BusinessScopedRequest, res: Response) {
   const business = req.business!;
   const {
@@ -26,6 +33,9 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     notes,
     paymentMethod,
     clientCreatedAt,
+    paidNowMinor,
+    customerId,
+    customerPhone,
   } = req.body as {
     clientReceiptId?: string;
     customerName?: string;
@@ -35,6 +45,9 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     notes?: string;
     paymentMethod?: 'cash' | 'transfer' | 'pos' | 'other';
     clientCreatedAt?: string;
+    paidNowMinor?: number; // Missing = paid in full
+    customerId?: string;
+    customerPhone?: string;
   };
 
   if (!clientReceiptId) return sendError(res, 'VALIDATION_ERROR', 'clientReceiptId is required.');
@@ -48,12 +61,20 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     }
   }
 
+  const isCredit = paidNowMinor !== undefined;
+  if (isCredit && (!Number.isInteger(paidNowMinor) || paidNowMinor < 0)) {
+    return sendError(res, 'VALIDATION_ERROR', 'The amount paid must be zero or more.');
+  }
+  if (isCredit && !(typeof customerName === 'string' && customerName.trim())) {
+    return sendError(res, 'VALIDATION_ERROR', 'A sale on credit needs a customer name.');
+  }
+
   // Idempotency: a retried offline sync sends the same clientReceiptId.
   // Return the existing receipt instead of creating a duplicate for one
   // real-world sale.
   const existing = await Receipt.findOne({ businessId: business._id.toString(), clientReceiptId });
   if (existing) {
-    return sendSuccess(res, existing, 'Receipt already exists.', 200);
+    return sendReceipt(req, res, existing, 'Receipt already exists.');
   }
 
   const computedItems = items.map((item) => ({
@@ -64,6 +85,10 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
   }));
 
   const totals = calculateReceiptTotals(computedItems, discountType, discountValue, business.taxPercentage);
+  const creditMinor = isCredit ? Math.max(0, totals.totalMinor - paidNowMinor) : 0;
+  const customer = creditMinor > 0
+    ? await resolveCustomer(business._id, { customerId, name: customerName, phone: customerPhone })
+    : null;
   const receiptNumber = await getNextReceiptNumber(business._id.toString().toString());
 
   const receipt = await Receipt.create({
@@ -71,8 +96,10 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     clientReceiptId,
     receiptNumber,
     customerName,
+    customerId: customer?._id,
     items: computedItems,
     ...totals,
+    creditMinor,
     discountType,
     discountValue,
     taxPercentage: business.taxPercentage,
@@ -83,7 +110,7 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     clientCreatedAt: new Date(clientCreatedAt),
   });
 
-  return sendSuccess(res, receipt, 'Receipt created.', 201);
+  return sendReceipt(req, res, receipt, 'Receipt created.', 201);
 }
 
 export async function listReceipts(req: BusinessScopedRequest, res: Response) {
@@ -110,19 +137,19 @@ export async function listReceipts(req: BusinessScopedRequest, res: Response) {
     Receipt.countDocuments(query),
   ]);
 
-  return sendSuccess(res, { receipts, total, page: pageNum, limit: limitNum });
+  return sendSuccess(res, { receipts: await withOwed(business._id, receipts), total, page: pageNum, limit: limitNum });
 }
 
 export async function getReceipt(req: BusinessScopedRequest, res: Response) {
   const receipt = await Receipt.findOne({ _id: req.params.id, businessId: req.business!._id });
   if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
-  return sendSuccess(res, receipt);
+  return sendReceipt(req, res, receipt);
 }
 
 export async function getReceiptByClientId(req: BusinessScopedRequest, res: Response) {
   const receipt = await Receipt.findOne({ businessId: req.business!._id.toString(), clientReceiptId: req.params.clientReceiptId });
   if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
-  return sendSuccess(res, receipt);
+  return sendReceipt(req, res, receipt);
 }
 
 export async function voidReceipt(req: BusinessScopedRequest, res: Response) {
@@ -132,7 +159,7 @@ export async function voidReceipt(req: BusinessScopedRequest, res: Response) {
     { returnDocument: 'after' }
   );
   if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
-  return sendSuccess(res, receipt, 'Receipt voided.');
+  return sendReceipt(req, res, receipt, 'Receipt voided.');
 }
 
 export async function restoreReceipt(req: BusinessScopedRequest, res: Response) {
@@ -142,5 +169,5 @@ export async function restoreReceipt(req: BusinessScopedRequest, res: Response) 
     { returnDocument: 'after' }
   );
   if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
-  return sendSuccess(res, receipt, 'Receipt restored.');
+  return sendReceipt(req, res, receipt, 'Receipt restored.');
 }

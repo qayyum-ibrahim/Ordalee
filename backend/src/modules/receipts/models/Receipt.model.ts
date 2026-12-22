@@ -16,6 +16,7 @@ export interface IReceipt extends Document {
   clientReceiptId: string; // UUID, generated client-side at save time — the offline sync idempotency key
   receiptNumber: string; // e.g. "RCPT-000001", unique per business
   customerName?: string;
+  customerId?: Types.ObjectId; // Only for a sale on credit
   items: IReceiptItem[];
   subtotalMinor: number;
   discountType?: DiscountType;
@@ -24,6 +25,7 @@ export interface IReceipt extends Document {
   taxPercentage: number; // snapshotted from Business.taxPercentage at creation
   taxAmountMinor: number;
   totalMinor: number;
+  creditMinor: number; // The part of the total not paid on the day. 0 = paid in full
   notes?: string;
   paymentMethod: PaymentMethod; // how the already-completed sale was settled — not a payment processor
   status: ReceiptStatus;
@@ -54,6 +56,7 @@ const receiptSchema = new Schema<IReceipt>(
     clientReceiptId: { type: String, required: true },
     receiptNumber: { type: String, required: true },
     customerName: { type: String, trim: true },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
     items: {
       type: [receiptItemSchema],
       required: true,
@@ -69,6 +72,7 @@ const receiptSchema = new Schema<IReceipt>(
     taxPercentage: { type: Number, required: true, default: 0 },
     taxAmountMinor: { type: Number, required: true, default: 0, min: 0 },
     totalMinor: { type: Number, required: true, min: 0 },
+    creditMinor: { type: Number, required: true, default: 0, min: 0 },
     notes: { type: String, trim: true },
     paymentMethod: {
       type: String,
@@ -87,5 +91,6 @@ const receiptSchema = new Schema<IReceipt>(
 receiptSchema.index({ businessId: 1, receiptNumber: 1 }, { unique: true });
 receiptSchema.index({ businessId: 1, clientReceiptId: 1 }, { unique: true });
 receiptSchema.index({ businessId: 1, clientCreatedAt: -1 });
+receiptSchema.index({ businessId: 1, customerId: 1 }, { partialFilterExpression: { customerId: { $exists: true } } });
 
 export const Receipt = model<IReceipt>('Receipt', receiptSchema);

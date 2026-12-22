@@ -5,9 +5,11 @@ import { Hero } from '@/components/layout/Hero';
 import { buttonStyle } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LoadError } from '@/components/ui/load-error';
-import { FitMoney } from '@/components/ui/money';
+import { FitMoney, Money } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InstallCard } from '@/features/install/InstallCard';
+import { useCustomers } from '@/features/customers/hooks/useCustomers';
+import { totalOwed } from '@/features/customers/utils/customers';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { useDashboardStats } from '@/features/dashboard/hooks/useDashboardStats';
 import { startOfBusinessDay } from '@/lib/utils/businessTime';
@@ -25,6 +27,8 @@ export default function DashboardPage() {
   const { data: stats, isError, refetch } = useDashboardStats(business?._id);
 
   const pending = usePendingReceipts(business?._id);
+  const { customers } = useCustomers(business?._id);
+  const owedMinor = totalOwed(customers);
 
   if (!business) return null;
 
@@ -68,6 +72,12 @@ export default function DashboardPage() {
                 : <Skeleton className="mt-1 h-5" />}
             </div>
           </Card>
+        )}
+        {owedMinor > 0 && (
+          <Link href="/customers" className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-2xl bg-warning-soft px-5 py-3.5 text-warning outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span><span className="block font-semibold">Owed to you</span><span className="block text-sm">Part of your sales not paid yet</span></span>
+            <Money minor={owedMinor} currency={business.currency} className="text-lg" />
+          </Link>
         )}
         <InstallCard className="px-5 pt-5" />
       </div>

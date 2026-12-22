@@ -8,6 +8,7 @@ import { CreateReceiptInput } from '@/features/receipts/api/receiptsApi';
 import { ReceiptForm } from '@/features/receipts/components/ReceiptForm';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
 import { createReceiptOffline } from '@/features/receipts/offline/createReceiptOffline';
+import { useCustomers } from '@/features/customers/hooks/useCustomers';
 import { ProductInput } from '@/features/products/api/productsApi';
 import { useProducts } from '@/features/products/hooks/useProducts';
 import { addProducts } from '@/features/products/offline/productSync';
@@ -18,6 +19,7 @@ export default function NewReceiptPage() {
   const router = useRouter();
   const { data: business, isLoading: businessLoading } = useMyBusiness();
   const { products } = useProducts(business?._id);
+  const { customers } = useCustomers(business?._id);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState(false);
 
@@ -48,7 +50,7 @@ export default function NewReceiptPage() {
         <h1 className="text-xl font-semibold">New receipt</h1>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-destructive-soft p-3 text-destructive">Couldn&apos;t save the receipt. Try again.</p>}
-      <ReceiptForm currency={business.currency} taxPercentage={business.taxPercentage} products={products}
+      <ReceiptForm currency={business.currency} taxPercentage={business.taxPercentage} products={products} customers={customers}
         onSubmit={handleSubmit} isPending={isSaving} />
     </div>
   );

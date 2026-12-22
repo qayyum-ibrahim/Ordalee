@@ -114,7 +114,7 @@ POS, Other). Chips replace the payment dropdown: one tap instead of two.
 right. Rows sit in one white card with dividers, not in separate boxes. Voided
 rows have a line through the amount and the word "Voided".
 
-**Bottom bar.** Home, Receipts, Products, Settings, with the New receipt
+**Bottom bar.** Home, Receipts, Customers, Products, Settings, with the New receipt
 button above it.
 
 ## 7. Screens
@@ -136,6 +136,10 @@ the torn edge. Share on WhatsApp is the primary button and Download is
 secondary. Void sits below, on its own.
 
 **Receipts.** Search, date chips, then rows grouped by day.
+
+**Customers.** Who owes, biggest debt first, with the total in the hero. One
+customer shows the balance, Record payment, Remind on WhatsApp and the history.
+Money still owed is amber, a payment is green, and both always have words too.
 
 **Products.** Name and usual price. On a new receipt, the six most sold show as
 buttons: one tap adds one. The price can be changed on that receipt only.

@@ -1,7 +1,7 @@
 import { Business } from '@/features/business/api/businessApi';
 import { PendingReceipt } from '@/lib/offline/db';
 import { Receipt } from '../api/receiptsApi';
-import { calculateLineTotal, calculateTotals } from '../utils/calculateTotals';
+import { calculateCredit, calculateLineTotal, calculateTotals } from '../utils/calculateTotals';
 
 export function pendingToReceipt(pending: PendingReceipt, business: Business): Receipt {
   const totals = calculateTotals(
@@ -11,6 +11,8 @@ export function pendingToReceipt(pending: PendingReceipt, business: Business): R
     business.taxPercentage
   );
 
+  const creditMinor = calculateCredit(totals.totalMinor, pending.input.paidNowMinor);
+
   return {
     _id: pending.clientReceiptId,
     businessId: business._id,
@@ -19,6 +21,10 @@ export function pendingToReceipt(pending: PendingReceipt, business: Business): R
     customerName: pending.input.customerName,
     items: pending.input.items.map((item) => ({ ...item, subtotalMinor: calculateLineTotal(item.quantity, item.unitPriceMinor) })),
     ...totals,
+    customerId: pending.input.customerId,
+    customerPhone: pending.input.customerPhone,
+    creditMinor,
+    owedMinor: creditMinor,
     discountType: pending.input.discountType,
     discountValue: pending.input.discountValue,
     taxPercentage: business.taxPercentage,
