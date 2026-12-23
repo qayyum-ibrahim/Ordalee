@@ -9,6 +9,7 @@ export interface ReceiptItemInput {
   name: string;
   quantity: number;
   unitPriceMinor: number;
+  costMinor?: number; // What one cost the seller. Private: never on a receipt or PDF
 }
 
 export interface Receipt {
@@ -27,6 +28,8 @@ export interface Receipt {
   totalMinor: number;
   customerId?: string; // Only for a sale on credit
   customerPhone?: string; // Only on a receipt still on this device
+  costTotalMinor?: number; // Missing on sales from before costs existed
+  missingCostCount?: number;
   creditMinor?: number; // Not paid on the day. Missing or 0 = paid in full
   owedMinor?: number; // Still owed today
   notes?: string;
@@ -84,6 +87,7 @@ export interface ListReceiptsParams {
   from?: string;
   to?: string;
   search?: string;
+  missingCost?: 1;
   page?: number;
   limit?: number;
 }
@@ -100,6 +104,12 @@ export interface ListReceiptsResponse {
 export async function listReceiptsRequest(businessId: string, params: ListReceiptsParams): Promise<ListReceiptsResponse> {
   const { data, headers } = await apiClient.get<{ data: ListReceiptsResponse }>(`/businesses/${businessId}/receipts`, { params });
   return { ...data.data, savedAt: headers['x-saved-at'] };
+}
+
+// One cost for each item, or null when it is not known.
+export async function updateReceiptCostsRequest(businessId: string, receiptId: string, costs: (number | null)[]): Promise<Receipt> {
+  const { data } = await apiClient.patch<{ data: Receipt }>(`/businesses/${businessId}/receipts/${receiptId}/costs`, { costs });
+  return data.data;
 }
 
 export async function voidReceiptRequest(businessId: string, receiptId: string): Promise<Receipt> {

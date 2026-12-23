@@ -25,6 +25,9 @@ Three rules for every screen:
 2. The amount is the biggest thing on the screen.
 3. It must work with a long name, a big amount and no internet.
 
+**What Ordalee is:** a sales record that tells a seller if today made a profit
+or a loss. Receipts are one of its tools, not the main point.
+
 ## 2. Colour
 
 | Token | Value | Use |
@@ -124,8 +127,16 @@ with the phone number already filled in.
 
 **Log in.** One box for phone number or email. Email users keep working.
 
-**Home.** Hero: business name, today's sales, number of receipts today. The
-overlapping card shows this week and this month. Recent receipts below.
+**Home.** Hero: business name, Today / This week / This month, then the word
+Profit or Loss and the amount. The overlapping card shows how it was worked
+out. If a cost is missing, say "at most" or "at least" and link to the sales
+that need one. Never show a plain profit that is not complete.
+
+**Costs are private.** They never appear on a receipt, the PDF or the product
+buttons, because the customer may be looking at the screen.
+
+**Expenses.** Amount, what it was for, note, date. The form says not to add
+goods bought to sell, which would count them twice.
 
 **New receipt.** Customer, saved products, items, payment chips, discount, notes. The total and
 the Save button stay fixed at the bottom so they are always visible.

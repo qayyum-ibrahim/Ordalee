@@ -1,7 +1,14 @@
 import { apiClient } from '@/lib/services/apiClient';
+import type { PeriodResult } from '@/features/profit/utils/result';
 import { Receipt } from '@/features/receipts/api/receiptsApi';
 
 export interface DashboardStats {
+  // Everything saved on the server up to this moment is counted. These four
+  // are missing on a server from before profit.
+  asOf?: string;
+  today?: PeriodResult;
+  week?: PeriodResult;
+  month?: PeriodResult;
   todayRevenueMinor: number;
   weekRevenueMinor: number;
   monthRevenueMinor: number;

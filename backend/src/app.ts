@@ -7,6 +7,7 @@ import businessRoutes from './modules/business/business.routes';
 import receiptRoutes from './modules/receipts/receipt.routes';
 import productRoutes from './modules/products/product.routes';
 import { customerRoutes, paymentRoutes } from './modules/customers/customer.routes';
+import expenseRoutes from './modules/expenses/expense.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import { requireAuth } from './modules/auth/middleware/requireAuth';
 import { requireBusinessOwnership } from './modules/business/middleware/requireBusinessOwnership';
@@ -33,6 +34,7 @@ export function createApp() {
   app.use('/api/v1/businesses/:businessId/products', requireAuth, requireBusinessOwnership, productRoutes);
   app.use('/api/v1/businesses/:businessId/customers', requireAuth, requireBusinessOwnership, customerRoutes);
   app.use('/api/v1/businesses/:businessId/payments', requireAuth, requireBusinessOwnership, paymentRoutes);
+  app.use('/api/v1/businesses/:businessId/expenses', requireAuth, requireBusinessOwnership, expenseRoutes);
 
   app.use(errorHandler);
   return app;

@@ -84,7 +84,7 @@ export default function CustomersPage() {
         {isError ? <LoadError message="We couldn't load your customers." onRetry={() => void refetch()} />
           : isLoading && customers.length === 0 ? <Skeleton className="h-56 rounded-2xl" />
           : customers.length === 0 ? (
-            <Card className="p-6 text-center text-muted-foreground">When you sell on credit, the customer shows here. On a new receipt, choose Part paid or Not paid.</Card>
+            <Card className="p-6 text-center text-muted-foreground">When you sell on credit, the customer shows here. When you record a sale, choose Part paid or Not paid.</Card>
           ) : shown.length === 0 && <Card className="p-6 text-center text-muted-foreground">No customers match this search.</Card>}
       </div>
     </div>

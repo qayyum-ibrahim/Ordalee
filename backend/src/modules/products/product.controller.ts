@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { isValidObjectId } from 'mongoose';
 import { Product, IProduct } from './models/Product.model';
 import { cleanProductName, productNameKey } from './productName';
+import { isValidCost } from '../receipts/services/costs';
 import { Receipt } from '../receipts/models/Receipt.model';
 import { sendSuccess, sendError } from '../../shared/utils/response';
 import { BusinessScopedRequest } from '../business/middleware/requireBusinessOwnership';
@@ -15,12 +16,21 @@ function isDuplicateKeyError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: number }).code === 11000;
 }
 
-function readProduct(body: { name?: unknown; priceMinor?: unknown } | undefined): { name: string; priceMinor: number } | null {
+interface ProductInput {
+  name: string;
+  priceMinor: number;
+  costMinor?: number | null; // null = not known. Missing = leave as it is
+}
+
+function readProduct(body: { name?: unknown; priceMinor?: unknown; costMinor?: unknown } | undefined): ProductInput | null {
   const name = typeof body?.name === 'string' ? cleanProductName(body.name) : '';
   const priceMinor = body?.priceMinor;
   if (!name || name.length > MAX_NAME_LENGTH) return null;
   if (typeof priceMinor !== 'number' || !Number.isInteger(priceMinor) || priceMinor < 1 || priceMinor > MAX_PRICE_MINOR) return null;
-  return { name, priceMinor };
+  const costMinor = body?.costMinor;
+  if (costMinor === undefined || costMinor === null) return { name, priceMinor, costMinor };
+  if (!isValidCost(costMinor) || costMinor > MAX_PRICE_MINOR) return null;
+  return { name, priceMinor, costMinor };
 }
 
 function toResponse(product: IProduct, timesSold = 0) {
@@ -29,6 +39,7 @@ function toResponse(product: IProduct, timesSold = 0) {
     clientProductId: product.clientProductId,
     name: product.name,
     priceMinor: product.priceMinor,
+    costMinor: product.costMinor,
     timesSold,
   };
 }
@@ -83,7 +94,7 @@ export async function createProduct(req: BusinessScopedRequest, res: Response) {
   }
 
   try {
-    const product = await Product.create({ businessId, clientProductId, ...input, nameKey: productNameKey(input.name) });
+    const product = await Product.create({ businessId, clientProductId, ...input, costMinor: input.costMinor ?? undefined, nameKey: productNameKey(input.name) });
     return sendSuccess(res, toResponse(product), 'Product added.', 201);
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
@@ -101,7 +112,13 @@ export async function updateProduct(req: BusinessScopedRequest, res: Response) {
   try {
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, businessId: req.business!._id },
-      { $set: { ...input, nameKey: productNameKey(input.name) } },
+      {
+        $set: {
+          name: input.name, nameKey: productNameKey(input.name), priceMinor: input.priceMinor,
+          ...(typeof input.costMinor === 'number' ? { costMinor: input.costMinor } : {}),
+        },
+        ...(input.costMinor === null ? { $unset: { costMinor: 1 } } : {}),
+      },
       { returnDocument: 'after' }
     );
     if (!product) return sendError(res, 'NOT_FOUND', 'Product not found.', 404);

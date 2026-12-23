@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Ordalee',
     short_name: 'Ordalee',
-    description: 'Create receipts, track sales, and share instantly on WhatsApp.',
+    description: 'Record your sales, know your profit every day, and share receipts on WhatsApp.',
     id: '/dashboard',
     start_url: '/dashboard',
     scope: '/',

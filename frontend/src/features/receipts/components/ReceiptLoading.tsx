@@ -13,7 +13,7 @@ export function ReceiptLoading() {
 export function ReceiptLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="mx-auto max-w-lg p-5 pt-16">
-      <LoadError message="We couldn't load this receipt." onRetry={onRetry} />
+      <LoadError message="We couldn't load this sale." onRetry={onRetry} />
     </div>
   );
 }

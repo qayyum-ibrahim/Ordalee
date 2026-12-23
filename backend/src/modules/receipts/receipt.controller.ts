@@ -1,3 +1,5 @@
+import { isValidObjectId } from 'mongoose';
+import { calculateCosts, isValidCost } from './services/costs';
 import { Response } from 'express';
 import { IReceipt, Receipt } from './models/Receipt.model';
 import { withOwed } from '../customers/services/balances';
@@ -10,6 +12,7 @@ import { BusinessScopedRequest } from '../business/middleware/requireBusinessOwn
 interface ReceiptItemInput {
   name: string;
   quantity: number;
+  costMinor?: number;
   unitPriceMinor: number;
 }
 
@@ -59,6 +62,9 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     if (!item.name?.trim() || !isValidQuantity || !isValidPrice) {
       return sendError(res, 'VALIDATION_ERROR', 'Each item needs a name, a quantity above 0, and a price that is not negative.');
     }
+    if (item.costMinor !== undefined && !isValidCost(item.costMinor)) {
+      return sendError(res, 'VALIDATION_ERROR', 'A cost must be zero or more.');
+    }
   }
 
   const isCredit = paidNowMinor !== undefined;
@@ -82,6 +88,7 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     quantity: item.quantity,
     unitPriceMinor: item.unitPriceMinor,
     subtotalMinor: calculateLineTotal(item.quantity, item.unitPriceMinor),
+    costMinor: item.costMinor,
   }));
 
   const totals = calculateReceiptTotals(computedItems, discountType, discountValue, business.taxPercentage);
@@ -99,6 +106,7 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
     customerId: customer?._id,
     items: computedItems,
     ...totals,
+    ...calculateCosts(computedItems),
     creditMinor,
     discountType,
     discountValue,
@@ -115,7 +123,7 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
 
 export async function listReceipts(req: BusinessScopedRequest, res: Response) {
   const business = req.business!;
-  const { from, to, search, page = '1', limit = '20' } = req.query as Record<string, string>;
+  const { from, to, search, missingCost, page = '1', limit = '20' } = req.query as Record<string, string>;
 
   const query: Record<string, unknown> = { businessId: business._id.toString() };
   if (from || to) {
@@ -127,6 +135,12 @@ export async function listReceipts(req: BusinessScopedRequest, res: Response) {
   if (search) {
     const pattern = new RegExp(escapeRegex(search), 'i');
     query.$or = [{ customerName: pattern }, { receiptNumber: pattern }];
+  }
+
+  if (missingCost) {
+    query.status = 'completed';
+    // Missing on sales from before costs existed.
+    query.missingCostCount = { $ne: 0 };
   }
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -150,6 +164,23 @@ export async function getReceiptByClientId(req: BusinessScopedRequest, res: Resp
   const receipt = await Receipt.findOne({ businessId: req.business!._id.toString(), clientReceiptId: req.params.clientReceiptId });
   if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
   return sendReceipt(req, res, receipt);
+}
+
+// Fills in costs that were not known when the sale was made.
+export async function updateReceiptCosts(req: BusinessScopedRequest, res: Response) {
+  const costs: unknown = req.body?.costs;
+  const receipt = isValidObjectId(req.params.id)
+    ? await Receipt.findOne({ _id: req.params.id, businessId: req.business!._id })
+    : null;
+  if (!receipt) return sendError(res, 'NOT_FOUND', 'Receipt not found.', 404);
+  if (!Array.isArray(costs) || costs.length !== receipt.items.length || !costs.every((cost) => cost === null || isValidCost(cost))) {
+    return sendError(res, 'VALIDATION_ERROR', 'Send one cost for each item, zero or more, or null when it is not known.');
+  }
+
+  receipt.items.forEach((item, i) => { item.costMinor = costs[i] ?? undefined; });
+  Object.assign(receipt, calculateCosts(receipt.items));
+  await receipt.save();
+  return sendReceipt(req, res, receipt, 'Costs saved.');
 }
 
 export async function voidReceipt(req: BusinessScopedRequest, res: Response) {

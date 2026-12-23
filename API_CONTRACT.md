@@ -57,6 +57,24 @@ POST   /businesses/:businessId/products       { clientProductId, name, priceMino
 PATCH  /businesses/:businessId/products/:id   { name, priceMinor }
 DELETE /businesses/:businessId/products/:id
 
+## Costs, expenses and profit
+Profit = sales - tax - cost of goods - expenses.
+An item or product can have costMinor: what one cost the seller. It is private
+and must never be shown on a receipt or PDF. Missing means not known, and then
+the profit is only the most it can be.
+Receipts have costTotalMinor and missingCostCount. Both are missing on sales
+from before costs existed.
+
+GET    /businesses/:businessId/dashboard
+  Returns: { asOf, today, week, month, recentReceipts }. Each period has
+           { salesMinor, taxMinor, costMinor, expensesMinor, saleCount, itemCount, missingCostCount }
+GET    /businesses/:businessId/receipts?missingCost=1
+PATCH  /businesses/:businessId/receipts/:id/costs   { costs: (number | null)[] } one for each item
+GET    /businesses/:businessId/expenses?page=1
+POST   /businesses/:businessId/expenses   { clientExpenseId, category, note?, amountMinor, clientCreatedAt }
+  Idempotent on clientExpenseId. Goods bought to sell are not expenses.
+DELETE /businesses/:businessId/expenses/:id
+
 ## Customers and payments
 People who bought on credit. A customer is known by name and phone together.
 What they owe is always added up from receipts and payments, never stored.

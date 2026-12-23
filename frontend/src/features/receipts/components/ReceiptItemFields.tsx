@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { parseCost } from '@/features/profit/utils/cost';
 import { changeQuantity, parseQuantity } from '../utils/quantity';
 
 export interface ItemRow {
@@ -11,6 +12,7 @@ export interface ItemRow {
   name: string;
   quantity: string;
   unitPriceMajor: string;
+  unitCostMajor?: string; // Private to the seller
   // Chosen from the saved products, so the name is already right.
   isPicked?: boolean;
   saveAsProduct?: boolean;
@@ -39,6 +41,9 @@ export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, sho
   const [isTypingQuantity, setIsTypingQuantity] = useState(false);
   const [hasLeftQuantity, setHasLeftQuantity] = useState(false);
   const hasQuantityError = quantity === null && (showErrors || (hasLeftQuantity && !isTypingQuantity));
+  const [isCostOpen, setIsCostOpen] = useState(false);
+  const costMinor = parseCost(row.unitCostMajor);
+  const isBelowCost = costMinor !== undefined && !!row.unitPriceMajor && Number(row.unitPriceMajor) * 100 < costMinor;
   const errorId = `qty-error-${row.localId}`;
 
   return (
@@ -91,6 +96,19 @@ export function ReceiptItemFields({ row, label, canRemove, canSaveAsProduct, sho
       </div>
 
       {hasQuantityError && <p id={errorId} role="alert" className="mt-2 text-sm text-destructive">Enter a quantity above 0, like 1 or 0.5.</p>}
+
+      {/* No amount here: the customer may be looking at this screen. */}
+      {isBelowCost && <p role="status" className="mt-2 text-sm font-medium text-warning">This price is below your cost.</p>}
+
+      {isCostOpen ? (
+        <div className="mt-3 space-y-1.5">
+          <Label htmlFor={`cost-${row.localId}`}>What one cost you (only you see this)</Label>
+          <Input id={`cost-${row.localId}`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" autoFocus value={row.unitCostMajor ?? ''}
+            onChange={(e) => onChange({ unitCostMajor: e.target.value })} />
+        </div>
+      ) : costMinor === undefined && !!row.name.trim() && (
+        <Button type="button" variant="ghost" className="mt-1 -mb-2 -ml-3 px-3 text-sm text-primary" onClick={() => setIsCostOpen(true)}>+ Add your cost</Button>
+      )}
 
       {canSaveAsProduct && (
         <label className="mt-2 -mb-2 flex min-h-12 items-center gap-3 font-medium">

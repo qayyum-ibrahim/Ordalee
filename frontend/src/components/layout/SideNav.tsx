@@ -14,7 +14,7 @@ export function SideNav() {
     <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col gap-1 border-r border-border bg-card p-4 md:flex">
       <p className="px-3 pt-2 pb-5 text-xl font-bold text-primary">Ordalee</p>
       <Link href="/receipts/new" className={buttonStyle({ className: 'mb-4' })}>
-        <Plus className="h-5 w-5" />New receipt
+        <Plus className="h-5 w-5" />Record sale
       </Link>
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
         const isActive = pathname.startsWith(href);

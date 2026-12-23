@@ -3,6 +3,7 @@ import { apiClient } from '@/lib/services/apiClient';
 export interface ProductInput {
   name: string;
   priceMinor: number;
+  costMinor?: number | null; // What one costs the seller. null = not known
 }
 
 export interface Product extends ProductInput {

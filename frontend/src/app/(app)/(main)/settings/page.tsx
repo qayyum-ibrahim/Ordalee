@@ -114,7 +114,7 @@ export default function SettingsPage() {
         open={pendingLogoutCount !== null}
         onOpenChange={(open) => { if (!open) setPendingLogoutCount(null); }}
         title="Not everything has synced"
-        description={`Receipts or payments waiting to sync: ${pendingLogoutCount}. They stay saved on this device and sync the next time you log in here. Nothing is deleted. Log out now?`}
+        description={`Sales, payments or expenses waiting to sync: ${pendingLogoutCount}. They stay saved on this device and sync the next time you log in here. Nothing is deleted. Log out now?`}
         confirmLabel="Log out anyway"
         cancelLabel="Stay logged in"
         onConfirm={() => { setPendingLogoutCount(null); logoutMutation.mutate(); }}

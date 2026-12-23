@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { offlineDb } from '@/lib/offline/db';
+import { serverSupportsProfit } from '@/features/profit/offline/resultSync';
 import { queryClient } from '@/lib/services/queryClient';
 import { getApiErrorCode, getApiErrorMessage } from '@/lib/utils/apiError';
 import { createProductRequest, listProductsRequest, ProductInput } from '../api/productsApi';
@@ -20,6 +21,7 @@ export async function addProducts(businessId: string, inputs: ProductInput[]): P
   if (inputs.length === 0) return;
   await offlineDb.pendingProducts.bulkPut(inputs.map((input) => ({
     clientProductId: crypto.randomUUID(), businessId, name: cleanProductName(input.name), priceMinor: input.priceMinor,
+    costMinor: input.costMinor ?? undefined,
   })));
   announceChange();
   void syncPendingProducts(businessId);
@@ -34,9 +36,10 @@ export async function syncPendingProducts(businessId: string): Promise<void> {
     const pending = await offlineDb.pendingProducts.where('businessId').equals(businessId).toArray();
     if (pending.length === 0) return;
 
-    for (const { clientProductId, name, priceMinor } of pending) {
+    for (const { clientProductId, name, priceMinor, costMinor } of pending) {
+      if (costMinor !== undefined && !(await serverSupportsProfit(businessId))) return;
       try {
-        await createProductRequest(businessId, { clientProductId, name, priceMinor });
+        await createProductRequest(businessId, { clientProductId, name, priceMinor, costMinor });
       } catch (error) {
         const code = getApiErrorCode(error);
         if (!code || !FINAL_ERRORS.includes(code)) return;

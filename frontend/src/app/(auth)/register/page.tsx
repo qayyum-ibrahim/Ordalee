@@ -38,7 +38,7 @@ export default function RegisterPage() {
   return (
     <GuestGuard>
       <AuthShell
-        tagline="Make a receipt in seconds and send it on WhatsApp."
+        tagline="Know your profit every day."
         footer={<>Already have an account?{' '}<Link href="/login" className="font-semibold text-primary underline underline-offset-2">Log in</Link></>}
       >
         <h1 className="mb-5 text-[1.375rem] leading-7 font-semibold">Create your account</h1>

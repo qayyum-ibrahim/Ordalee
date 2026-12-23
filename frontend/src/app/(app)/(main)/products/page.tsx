@@ -17,6 +17,8 @@ import { ProductForm } from '@/features/products/components/ProductForm';
 import { ProductOption, useProducts } from '@/features/products/hooks/useProducts';
 import { addProducts } from '@/features/products/offline/productSync';
 import { searchKey } from '@/features/products/utils/productName';
+import { cn } from '@/lib/utils';
+import { formatMinor } from '@/lib/utils/money';
 import { getApiErrorMessage } from '@/lib/utils/apiError';
 
 export default function ProductsPage() {
@@ -60,7 +62,7 @@ export default function ProductsPage() {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-6 md:px-0 md:pt-0">
       <h1 className="text-[1.625rem] leading-8 font-bold">Products</h1>
-      <p className="mt-1 mb-4 text-muted-foreground">Save what you sell often, then add it to a receipt with one tap.</p>
+      <p className="mt-1 mb-4 text-muted-foreground">Save what you sell often, then add it to a sale with one tap.</p>
 
       {isAdding ? (
         <Card className="p-4">
@@ -97,6 +99,11 @@ export default function ProductsPage() {
                         <div className="min-w-0">
                           <p className="font-semibold wrap-anywhere">{product.name}</p>
                           <Money minor={product.priceMinor} currency={business.currency} className="text-sm font-medium text-muted-foreground" />
+                          <p className={cn('text-sm', product.costMinor === undefined ? 'text-warning' : product.costMinor > product.priceMinor ? 'text-destructive' : 'text-success')}>
+                            {product.costMinor === undefined ? 'No cost yet'
+                              : product.costMinor > product.priceMinor ? `You lose ${formatMinor(product.costMinor - product.priceMinor, business.currency)} on each`
+                              : `You make ${formatMinor(product.priceMinor - product.costMinor, business.currency)} on each`}
+                          </p>
                         </div>
                         {product.id ? (
                           <Button variant="ghost" className="-mr-2 px-3 text-primary" aria-label={`Edit ${product.name}`}
@@ -126,7 +133,7 @@ export default function ProductsPage() {
         open={removing !== null}
         onOpenChange={(open) => { if (!open) setRemoving(null); }}
         title={`Remove ${removing?.name ?? 'product'}?`}
-        description="It will no longer show when you make a receipt. Your old receipts stay the same."
+        description="It will no longer show when you record a sale. Your past sales stay the same."
         confirmLabel="Remove product"
         cancelLabel="Keep product"
         destructive

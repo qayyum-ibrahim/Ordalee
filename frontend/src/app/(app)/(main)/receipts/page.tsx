@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
@@ -75,20 +76,22 @@ function dateRange(preset: FilterPreset, fromDay: string, toDay: string): { from
   };
 }
 
-export default function ReceiptsListPage() {
+function SalesList() {
+  const startsMissing = useSearchParams().get('missing') === '1';
   const { data: business } = useMyBusiness();
   const [search, setSearch] = useState('');
   const [preset, setPreset] = useState<FilterPreset>('all');
   const [fromDay, setFromDay] = useState(() => dayValue(6)); // The last 7 days
   const [toDay, setToDay] = useState(() => dayValue(0));
+  const [isMissingOnly, setIsMissingOnly] = useState(startsMissing);
   const [page, setPage] = useState(1);
   const pending = usePendingReceipts(business?._id);
 
   const { from, to } = dateRange(preset, fromDay, toDay);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['receipts', business?._id, { search, from, to, page }],
-    queryFn: () => listReceiptsRequest(business!._id, { search: search || undefined, from, to, page, limit: 20 }),
+    queryKey: ['receipts', business?._id, { search, from, to, page, isMissingOnly }],
+    queryFn: () => listReceiptsRequest(business!._id, { search: search || undefined, from, to, missingCost: isMissingOnly ? 1 : undefined, page, limit: 20 }),
     enabled: !!business,
   });
 
@@ -98,19 +101,26 @@ export default function ReceiptsListPage() {
   // they're a temporary local overlay, not part of the server's paginated
   // result set, so mixing them into a filtered or paged view would make
   // the counts lie. They vanish on their own once synced.
-  const showPending = preset === 'all' && !search && page === 1;
+  const showPending = preset === 'all' && !search && !isMissingOnly && page === 1;
   const visiblePending = showPending ? pending : [];
   const receipts = data?.receipts ?? [];
 
   return (
     <div className="px-5 pt-6 md:px-0 md:pt-0">
-      <h1 className="mb-4 text-[1.625rem] leading-8 font-bold">Receipts</h1>
+      <h1 className="mb-4 text-[1.625rem] leading-8 font-bold">Sales</h1>
 
       <div className="relative mb-3">
         <Search className="absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label="Search receipts" className="pl-11" placeholder="Customer or receipt number" value={search}
+        <Input type="search" aria-label="Search sales" className="pl-11" placeholder="Customer or receipt number" value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       </div>
+
+      {isMissingOnly && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-warning-soft py-1 pr-1 pl-4 text-sm text-warning">
+          <span>Sales with a cost missing. Open one to add it.</span>
+          <Button variant="ghost" className="shrink-0 px-3 text-sm" onClick={() => { setIsMissingOnly(false); setPage(1); }}>Show all</Button>
+        </div>
+      )}
 
       <ChipGroup label="Date" options={PRESETS} value={preset} scroll onChange={(value) => { setPreset(value); setPage(1); }} />
 
@@ -145,10 +155,10 @@ export default function ReceiptsListPage() {
         {isLoading ? (
           <Skeleton className="h-96 rounded-2xl" />
         ) : isError && !data ? (
-          <LoadError message="We couldn't load your receipts." onRetry={() => void refetch()} />
+          <LoadError message="We couldn't load your sales." onRetry={() => void refetch()} />
         ) : receipts.length === 0 && visiblePending.length === 0 ? (
           <Card className="p-6 text-center text-muted-foreground">
-            {search ? 'No receipts match this search.' : preset !== 'all' ? 'No receipts on these dates.' : 'Your receipts will show here.'}
+            {search ? 'No sales match this search.' : preset !== 'all' ? 'No sales on these dates.' : isMissingOnly ? 'No sale is missing a cost.' : 'Your sales will show here.'}
           </Card>
         ) : (
           groupByDay(receipts).map((group) => (
@@ -174,5 +184,13 @@ export default function ReceiptsListPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function SalesListPage() {
+  return (
+    <Suspense fallback={<Skeleton className="m-5 h-96 rounded-2xl" />}>
+      <SalesList />
+    </Suspense>
   );
 }

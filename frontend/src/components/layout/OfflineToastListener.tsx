@@ -17,7 +17,7 @@ export function OfflineToastListener() {
     function handleSynced() {
       if (!wasOffline) return;
       wasOffline = false;
-      toast.success('Receipts synced.');
+      toast.success('Everything is synced.');
     }
     function handleReconciled(e: Event) {
       const { provisional, actual } = (e as CustomEvent).detail;

@@ -12,6 +12,7 @@ export interface ProductOption {
   id?: string; // Missing until it has synced
   name: string;
   priceMinor: number;
+  costMinor?: number; // Missing = not known
 }
 
 // The server's products, most sold first, then the ones still waiting on
@@ -36,13 +37,13 @@ export function useProducts(businessId: string | undefined) {
 
   const products = useMemo(() => {
     const byKey = new Map<string, ProductOption>();
-    for (const { _id, name, priceMinor } of data?.products ?? []) {
+    for (const { _id, name, priceMinor, costMinor } of data?.products ?? []) {
       const key = productNameKey(name);
-      byKey.set(key, { key, id: _id, name, priceMinor });
+      byKey.set(key, { key, id: _id, name, priceMinor, costMinor: costMinor ?? undefined });
     }
-    for (const { name, priceMinor } of pending) {
+    for (const { name, priceMinor, costMinor } of pending) {
       const key = productNameKey(name);
-      if (!byKey.has(key)) byKey.set(key, { key, name, priceMinor });
+      if (!byKey.has(key)) byKey.set(key, { key, name, priceMinor, costMinor });
     }
     return [...byKey.values()];
   }, [data, pending]);

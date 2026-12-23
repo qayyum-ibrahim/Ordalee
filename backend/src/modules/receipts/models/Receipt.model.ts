@@ -9,6 +9,7 @@ export interface IReceiptItem {
   quantity: number; // above zero, and can be part of one: 0.6 of a bag
   unitPriceMinor: number; // integers in kobo, never a float
   subtotalMinor: number;
+  costMinor?: number; // What one cost the seller. Private: never on a receipt. Missing = not known
 }
 
 export interface IReceipt extends Document {
@@ -25,6 +26,8 @@ export interface IReceipt extends Document {
   taxPercentage: number; // snapshotted from Business.taxPercentage at creation
   taxAmountMinor: number;
   totalMinor: number;
+  costTotalMinor?: number; // Missing on sales from before costs existed
+  missingCostCount?: number;
   creditMinor: number; // The part of the total not paid on the day. 0 = paid in full
   notes?: string;
   paymentMethod: PaymentMethod; // how the already-completed sale was settled — not a payment processor
@@ -46,6 +49,7 @@ const receiptItemSchema = new Schema<IReceiptItem>(
     },
     unitPriceMinor: { type: Number, required: true, min: 0 },
     subtotalMinor: { type: Number, required: true, min: 0 },
+    costMinor: { type: Number, min: 0 },
   },
   { _id: false }
 );
@@ -72,6 +76,8 @@ const receiptSchema = new Schema<IReceipt>(
     taxPercentage: { type: Number, required: true, default: 0 },
     taxAmountMinor: { type: Number, required: true, default: 0, min: 0 },
     totalMinor: { type: Number, required: true, min: 0 },
+    costTotalMinor: { type: Number, min: 0 },
+    missingCostCount: { type: Number, min: 0 },
     creditMinor: { type: Number, required: true, default: 0, min: 0 },
     notes: { type: String, trim: true },
     paymentMethod: {

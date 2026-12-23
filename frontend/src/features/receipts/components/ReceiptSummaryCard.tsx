@@ -10,6 +10,7 @@ import { Button, buttonStyle } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FitMoney, Money } from '@/components/ui/money';
 import { customerKey, customerLink } from '@/features/customers/utils/customers';
+import { SaleProfit } from '@/features/profit/components/SaleProfit';
 import { Business } from '@/features/business/api/businessApi';
 import { cn } from '@/lib/utils';
 import { formatMinor } from '@/lib/utils/money';
@@ -53,19 +54,19 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
 
   const voidMutation = useMutation({
     mutationFn: () => voidReceiptRequest(business._id, receipt._id),
-    onSuccess: (updated) => { invalidateAfterStatusChange(updated); toast.success('Receipt voided.'); },
-    onError: () => toast.error("Couldn't void the receipt. Try again."),
+    onSuccess: (updated) => { invalidateAfterStatusChange(updated); toast.success('Sale voided.'); },
+    onError: () => toast.error("Couldn't void the sale. Try again."),
   });
   const restoreMutation = useMutation({
     mutationFn: () => restoreReceiptRequest(business._id, receipt._id),
-    onSuccess: (updated) => { invalidateAfterStatusChange(updated); toast.success('Receipt restored.'); },
-    onError: () => toast.error("Couldn't restore the receipt. Try again."),
+    onSuccess: (updated) => { invalidateAfterStatusChange(updated); toast.success('Sale restored.'); },
+    onError: () => toast.error("Couldn't restore the sale. Try again."),
   });
 
   return (
     <div className="mx-auto max-w-lg">
       <Hero>
-        <Link href="/receipts" aria-label="Back to receipts" className="-mt-2 -ml-3 flex h-12 w-12 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white">
+        <Link href="/receipts" aria-label="Back to sales" className="-mt-2 -ml-3 flex h-12 w-12 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white">
           <ArrowLeft className="h-6 w-6" />
         </Link>
         <p className="mt-1 inline-flex items-center gap-2 rounded-full bg-primary-strong px-3 py-1 text-sm font-semibold">
@@ -139,15 +140,16 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
       <div className="space-y-2.5 px-5 pt-5">
         {syncStatus === 'failed' && (
           <p className="rounded-xl bg-warning-soft p-3 text-sm text-warning">
-            This receipt is safe on this device. We will try again when you next open the app or your internet comes back.
+            This sale is safe on this device. We will try again when you next open the app or your internet comes back.
           </p>
         )}
         <Button className="w-full" disabled={isGenerating} onClick={() => shareToWhatsApp(receipt, business)}>
-          <Share2 className="h-5 w-5" />{isGenerating ? 'Preparing…' : 'Share on WhatsApp'}
+          <Share2 className="h-5 w-5" />{isGenerating ? 'Preparing…' : 'Share receipt on WhatsApp'}
         </Button>
         <Button variant="outline" className="w-full" disabled={isGenerating} onClick={() => downloadPdf(receipt, business)}>
           <Download className="h-5 w-5" />Download PDF
         </Button>
+        {!isVoid && <SaleProfit receipt={receipt} currency={currency} canEdit={!syncStatus} onSaved={invalidateAfterStatusChange} />}
         {creditMinor > 0 && !isVoid && (
           <Link href={customerLink({ id: receipt.customerId, key: customerKey(receipt.customerName ?? '', receipt.customerPhone ?? '') })}
             className={buttonStyle({ variant: 'outline', className: 'w-full' })}>
@@ -156,11 +158,11 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
         )}
         {!syncStatus && (isVoid ? (
           <Button variant="ghost" className="w-full" disabled={restoreMutation.isPending} onClick={() => restoreMutation.mutate()}>
-            <RotateCcw className="h-5 w-5" />{restoreMutation.isPending ? 'Restoring…' : 'Restore receipt'}
+            <RotateCcw className="h-5 w-5" />{restoreMutation.isPending ? 'Restoring…' : 'Restore sale'}
           </Button>
         ) : (
           <Button variant="destructive" className="w-full" disabled={voidMutation.isPending} onClick={() => setConfirmingVoid(true)}>
-            {voidMutation.isPending ? 'Voiding…' : 'Void receipt'}
+            {voidMutation.isPending ? 'Voiding…' : 'Void sale'}
           </Button>
         ))}
       </div>
@@ -168,10 +170,10 @@ export function ReceiptSummaryCard({ receipt, business, syncStatus }: ReceiptSum
       <ConfirmDialog
         open={confirmingVoid}
         onOpenChange={setConfirmingVoid}
-        title="Void this receipt?"
-        description={`${receipt.receiptNumber} will be removed from your sales totals${creditMinor > 0 ? ', and this debt from what the customer owes' : ''}. It stays on record and you can restore it any time.`}
-        confirmLabel="Void receipt"
-        cancelLabel="Keep receipt"
+        title="Void this sale?"
+        description={`${receipt.receiptNumber} will be removed from your sales and profit${creditMinor > 0 ? ', and this debt from what the customer owes' : ''}. It stays on record and you can restore it any time.`}
+        confirmLabel="Void sale"
+        cancelLabel="Keep sale"
         destructive
         onConfirm={() => { setConfirmingVoid(false); voidMutation.mutate(); }}
       />

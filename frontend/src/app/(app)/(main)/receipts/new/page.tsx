@@ -44,12 +44,12 @@ export default function NewReceiptPage() {
   return (
     <div className="px-5 pt-3 md:px-0 md:pt-0">
       <div className="mb-3 -ml-3 flex items-center">
-        <Link href="/receipts" aria-label="Back to receipts" className="flex h-12 w-12 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href="/receipts" aria-label="Back to sales" className="flex h-12 w-12 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowLeft className="h-6 w-6" />
         </Link>
-        <h1 className="text-xl font-semibold">New receipt</h1>
+        <h1 className="text-xl font-semibold">Record sale</h1>
       </div>
-      {error && <p role="alert" className="mb-4 rounded-xl bg-destructive-soft p-3 text-destructive">Couldn&apos;t save the receipt. Try again.</p>}
+      {error && <p role="alert" className="mb-4 rounded-xl bg-destructive-soft p-3 text-destructive">Couldn&apos;t save the sale. Try again.</p>}
       <ReceiptForm currency={business.currency} taxPercentage={business.taxPercentage} products={products} customers={customers}
         onSubmit={handleSubmit} isPending={isSaving} />
     </div>

@@ -9,7 +9,7 @@ const SHELLS = 'ordalee-shells-v3';
 const STATIC = 'ordalee-static-v3';
 const DATA = 'ordalee-data';
 
-const SHELL_PATHS = ['/dashboard', '/receipts', '/receipts/new', '/receipts/view', '/customers', '/customers/view', '/products', '/settings', '/login'];
+const SHELL_PATHS = ['/dashboard', '/receipts', '/receipts/new', '/receipts/view', '/customers', '/customers/view', '/expenses', '/products', '/settings', '/login'];
 const STATIC_FILE = /\.(?:png|jpg|jpeg|svg|webp|ico|ttf|woff2)$/;
 
 // On a very weak network a request can hang for minutes. When a saved copy

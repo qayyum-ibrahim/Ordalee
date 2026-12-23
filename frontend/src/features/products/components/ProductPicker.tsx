@@ -55,7 +55,7 @@ export function ProductPicker({ products, currency, quantities, onPick }: Produc
             const quantity = quantities.get(product.key) ?? 0;
             return (
               <button key={product.key} type="button" onClick={() => pick(product)}
-                aria-label={`Add ${product.name}, ${formatMinor(product.priceMinor, currency)}${quantity ? `. ${quantity} on this receipt` : ''}`}
+                aria-label={`Add ${product.name}, ${formatMinor(product.priceMinor, currency)}${quantity ? `. ${quantity} on this sale` : ''}`}
                 className={cn(
                   'relative flex min-h-18 min-w-0 flex-col justify-between gap-1 rounded-xl border bg-card p-3 text-left transition active:scale-[0.98]',
                   'outline-none focus-visible:ring-2 focus-visible:ring-ring',

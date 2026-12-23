@@ -9,6 +9,7 @@ export interface IProduct extends Document {
   name: string;
   nameKey: string; // See productNameKey
   priceMinor: number; // integers in kobo, never a float
+  costMinor?: number; // What one costs the seller. Missing = not known
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +21,7 @@ const productSchema = new Schema<IProduct>(
     name: { type: String, required: true },
     nameKey: { type: String, required: true },
     priceMinor: { type: Number, required: true, min: 1 },
+    costMinor: { type: Number, min: 0 },
   },
   { timestamps: true }
 );

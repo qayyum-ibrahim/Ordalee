@@ -15,6 +15,7 @@ import { ProductInput } from '@/features/products/api/productsApi';
 import { ProductPicker } from '@/features/products/components/ProductPicker';
 import { ProductOption } from '@/features/products/hooks/useProducts';
 import { MAX_PRODUCT_NAME, productNameKey } from '@/features/products/utils/productName';
+import { parseCost } from '@/features/profit/utils/cost';
 import { cn } from '@/lib/utils';
 import { ItemRow, ReceiptItemFields } from './ReceiptItemFields';
 import { calculateCredit, calculateTotals } from '../utils/calculateTotals';
@@ -88,7 +89,10 @@ export function ReceiptForm({ currency, taxPercentage, products, customers, onSu
       // A second tap means one more, even if the price was changed.
       const same = prev.find((row) => productNameKey(row.name) === product.key);
       if (same) return prev.map((row) => (row === same ? { ...row, quantity: changeQuantity(row.quantity, 1) } : row));
-      const picked: ItemRow = { ...emptyRow(), name: product.name, unitPriceMajor: String(product.priceMinor / 100), isPicked: true };
+      const picked: ItemRow = {
+        ...emptyRow(), name: product.name, unitPriceMajor: String(product.priceMinor / 100), isPicked: true,
+        unitCostMajor: product.costMinor === undefined ? undefined : String(product.costMinor / 100),
+      };
       return [...prev.filter((row) => !isBlank(row)), picked];
     });
     setIsTyping(false);
@@ -115,6 +119,7 @@ export function ReceiptForm({ currency, taxPercentage, products, customers, onSu
           name: row.name.trim(),
           quantity: parseQuantity(row.quantity) ?? 0,
           unitPriceMinor: Math.round(Number(row.unitPriceMajor || 0) * 100),
+          costMinor: parseCost(row.unitCostMajor),
         })),
     [rows]
   );
@@ -171,7 +176,7 @@ export function ReceiptForm({ currency, taxPercentage, products, customers, onSu
     const newProducts = new Map<string, ProductInput>();
     for (const row of rows) {
       if (row.saveAsProduct && canSaveAsProduct(row)) {
-        newProducts.set(productNameKey(row.name), { name: row.name, priceMinor: Math.round(Number(row.unitPriceMajor) * 100) });
+        newProducts.set(productNameKey(row.name), { name: row.name, priceMinor: Math.round(Number(row.unitPriceMajor) * 100), costMinor: parseCost(row.unitCostMajor) });
       }
     }
     onSubmit({
@@ -298,7 +303,7 @@ export function ReceiptForm({ currency, taxPercentage, products, customers, onSu
             <span>Balance to pay</span><Money minor={calculateCredit(totals.totalMinor, paidNowMinor)} currency={currency} />
           </div>
         )}
-        <Button type="submit" disabled={!canSubmit} className="w-full">{isPending ? 'Saving…' : 'Save receipt'}</Button>
+        <Button type="submit" disabled={!canSubmit} className="w-full">{isPending ? 'Saving…' : 'Save sale'}</Button>
       </div>
     </form>
   );

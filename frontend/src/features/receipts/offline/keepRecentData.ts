@@ -1,6 +1,7 @@
 import { getDashboardStatsRequest } from '@/features/dashboard/api/dashboardApi';
 import { listProductsRequest } from '@/features/products/api/productsApi';
 import { listCustomersRequest } from '@/features/customers/api/customersApi';
+import { listExpensesRequest } from '@/features/profit/api/expensesApi';
 import { listReceiptsRequest } from '../api/receiptsApi';
 
 // The service worker saves every answer it passes on. Asking for these
@@ -15,5 +16,6 @@ export async function keepRecentData(businessId: string): Promise<void> {
     getDashboardStatsRequest(businessId),
     listProductsRequest(businessId),
     listCustomersRequest(businessId),
+    listExpensesRequest(businessId, 1),
   ]);
 }

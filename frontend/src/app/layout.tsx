@@ -8,7 +8,7 @@ import { ServiceWorkerRegister } from '@/components/layout/ServiceWorkerRegister
 
 export const metadata: Metadata = {
   title: 'Ordalee',
-  description: 'Create receipts, track sales, and share instantly on WhatsApp.',
+  description: 'Record your sales, know your profit every day, and share receipts on WhatsApp.',
   appleWebApp: { capable: true, title: 'Ordalee', statusBarStyle: 'default' },
 };
 

@@ -99,7 +99,7 @@ export function InstallButton({ variant = 'outline', className, children }: Inst
             )}
             {mode !== 'android' && unsynced > 0 && (
               <p role="alert" className="rounded-xl bg-warning-soft p-3 text-sm text-warning">
-                Receipts or payments still waiting to sync here: {unsynced}. Connect to the internet and let them sync before you switch.
+                Sales, payments or expenses still waiting to sync here: {unsynced}. Connect to the internet and let them sync before you switch.
               </p>
             )}
             <div className="space-y-2">
