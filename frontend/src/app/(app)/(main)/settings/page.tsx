@@ -47,7 +47,7 @@ export default function SettingsPage() {
   const logoutMutation = useMutation({
     mutationFn: logoutRequest,
     onSuccess: async () => { await forgetLocalSession(); clearAuth(); queryClient.clear(); router.push('/login'); },
-    onError: () => toast.error("Couldn't log out — check your connection and try again."),
+    onError: () => toast.error("Couldn't log out. Check your connection and try again."),
   });
 
   async function handleLogoutClick() {

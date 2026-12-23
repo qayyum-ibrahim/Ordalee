@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Receipt } from '../api/receiptsApi';
+import { drawReceiptImage } from '../share/drawReceiptImage';
+import { getReceiptContent } from '../share/receiptContent';
 import { Business } from '@/features/business/api/businessApi';
+
+const SHARE_TEXT = 'Thank you for your patronage.';
 
 async function importWithRetry<T>(importFn: () => Promise<T>, retries = 2, delayMs = 800): Promise<T> {
   try {
@@ -23,7 +27,7 @@ export function warmReceiptPdf(): () => void {
     // Errors are fine here: generatePdfBlob tries again at click time.
     Promise.all([
       import('@react-pdf/renderer'),
-      import('../pdf/ReceiptDocument'),
+      import('../share/ReceiptDocument'),
       fetch('/fonts/NotoSans-Regular.ttf'),
       fetch('/fonts/NotoSans-Bold.ttf'),
     ]).catch(() => {});
@@ -34,9 +38,9 @@ export function warmReceiptPdf(): () => void {
 async function generatePdfBlob(receipt: Receipt, business: Business): Promise<Blob> {
   const [{ pdf }, { ReceiptDocument }] = await Promise.all([
     importWithRetry(() => import('@react-pdf/renderer')),
-    importWithRetry(() => import('../pdf/ReceiptDocument')),
+    importWithRetry(() => import('../share/ReceiptDocument')),
   ]);
-  return pdf(<ReceiptDocument receipt={receipt} business={business} />).toBlob();
+  return pdf(<ReceiptDocument content={getReceiptContent(receipt, business)} logoUrl={business.logoUrl} />).toBlob();
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -68,17 +72,19 @@ export function useShareReceipt() {
   async function shareToWhatsApp(receipt: Receipt, business: Business) {
     setIsGenerating(true);
     try {
-      const blob = await generatePdfBlob(receipt, business);
-      const filename = `${receipt.receiptNumber}.pdf`;
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      const shareText = `Receipt ${receipt.receiptNumber} from ${business.name} — thank you for your business!`;
+      // A picture shows right in the chat. A very long receipt goes as a PDF,
+      // because WhatsApp would shrink the picture until nobody can read it.
+      const image = await drawReceiptImage(getReceiptContent(receipt, business), business.logoUrl);
+      const blob = image ?? (await generatePdfBlob(receipt, business));
+      const filename = `${receipt.receiptNumber}.${image ? 'png' : 'pdf'}`;
+      const file = new File([blob], filename, { type: blob.type || 'application/pdf' });
 
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: filename, text: shareText });
+        await navigator.share({ files: [file], title: filename, text: SHARE_TEXT });
         return;
       }
       triggerDownload(blob, filename);
-      window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
+      window.open(`https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`, '_blank');
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
       toast.error("Couldn't prepare the receipt. Check your connection and try again.");

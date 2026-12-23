@@ -157,8 +157,11 @@ buttons: one tap adds one. The price can be changed on that receipt only.
 
 **Settings.** Groups: business, login phone number, logo, log out.
 
-**PDF receipt.** Same blue header, overlap and labels, so what the customer
-receives matches the app.
+**Shared receipt.** Made for a phone: 360 wide, as long as the content, with the
+blue header, the total first and the torn edge. Sharing sends a picture, or a
+PDF when the receipt is too long to read as a picture. "Download PDF" has the
+same design. The picture and the PDF get their words from one file, so they
+always say the same.
 
 **Wide screens.** Bottom bar becomes a left side bar from 768px. Content stops
 at 960px.
