@@ -146,7 +146,10 @@ the date, payment method and total, then items, discount, tax and notes, then
 the torn edge. Share on WhatsApp is the primary button and Download is
 secondary. Void sits below, on its own.
 
-**Receipts.** Search, date chips, then rows grouped by day.
+**Sales.** Search, date chips, payment chips, then rows grouped by day. With a
+payment type chosen, a card shows the money that came in and how many sales.
+Money customers paid on old debts has its own line, so the seller can compare
+the total with the bank. "Not fully paid" uses amber.
 
 **Customers.** Who owes, biggest debt first, with the total in the hero. One
 customer shows the balance, Record payment, Remind on WhatsApp and the history.

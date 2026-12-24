@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useMyBusiness } from '@/features/business/hooks/useMyBusiness';
-import { listReceiptsRequest, Receipt } from '@/features/receipts/api/receiptsApi';
+import { PaymentTotal } from '@/features/receipts/components/PaymentTotal';
+import { listReceiptsRequest, PaymentFilter, Receipt } from '@/features/receipts/api/receiptsApi';
 import { usePendingReceipts } from '@/features/receipts/offline/usePendingReceipts';
 import { ReceiptRow } from '@/features/receipts/components/ReceiptRow';
 import { deviceReceiptLink, receiptLink } from '@/features/receipts/utils/receiptLinks';
@@ -19,6 +20,17 @@ import { Label } from '@/components/ui/label';
 import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { startOfBusinessDay, startOfBusinessWeek, startOfBusinessMonth } from '@/lib/utils/businessTime';
+
+type PaymentChoice = 'all' | PaymentFilter;
+
+const PAYMENTS: { value: PaymentChoice; label: string }[] = [
+  { value: 'all', label: 'All payments' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'pos', label: 'POS' },
+  { value: 'owed', label: 'Not fully paid' },
+  { value: 'other', label: 'Other' },
+];
 
 type FilterPreset = 'all' | 'today' | 'week' | 'month' | 'custom';
 
@@ -83,6 +95,7 @@ function SalesList() {
   const [preset, setPreset] = useState<FilterPreset>('all');
   const [fromDay, setFromDay] = useState(() => dayValue(6)); // The last 7 days
   const [toDay, setToDay] = useState(() => dayValue(0));
+  const [payment, setPayment] = useState<PaymentChoice>('all');
   const [isMissingOnly, setIsMissingOnly] = useState(startsMissing);
   const [page, setPage] = useState(1);
   const pending = usePendingReceipts(business?._id);
@@ -90,8 +103,8 @@ function SalesList() {
   const { from, to } = dateRange(preset, fromDay, toDay);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['receipts', business?._id, { search, from, to, page, isMissingOnly }],
-    queryFn: () => listReceiptsRequest(business!._id, { search: search || undefined, from, to, missingCost: isMissingOnly ? 1 : undefined, page, limit: 20 }),
+    queryKey: ['receipts', business?._id, { search, from, to, page, isMissingOnly, payment }],
+    queryFn: () => listReceiptsRequest(business!._id, { search: search || undefined, from, to, missingCost: isMissingOnly ? 1 : undefined, payment: payment === 'all' ? undefined : payment, page, limit: 20 }),
     enabled: !!business,
   });
 
@@ -101,9 +114,11 @@ function SalesList() {
   // they're a temporary local overlay, not part of the server's paginated
   // result set, so mixing them into a filtered or paged view would make
   // the counts lie. They vanish on their own once synced.
-  const showPending = preset === 'all' && !search && !isMissingOnly && page === 1;
+  const showPending = preset === 'all' && !search && !isMissingOnly && payment === 'all' && page === 1;
   const visiblePending = showPending ? pending : [];
   const receipts = data?.receipts ?? [];
+  // An older server ignores the payment filter. Its list would be wrong.
+  const isNotReady = payment !== 'all' && !!data && !data.paymentSummary;
 
   return (
     <div className="px-5 pt-6 md:px-0 md:pt-0">
@@ -137,6 +152,13 @@ function SalesList() {
         </div>
       )}
 
+      <h2 className="mt-3 mb-1 text-sm font-medium text-muted-foreground">Payment</h2>
+      <ChipGroup label="Payment" options={PAYMENTS} value={payment} scroll onChange={(value) => { setPayment(value); setPage(1); }} />
+
+      {payment !== 'all' && data?.paymentSummary && (
+        <PaymentTotal payment={payment} summary={data.paymentSummary} currency={business.currency} savedAt={data.savedAt} waitingCount={pending.length} />
+      )}
+
       <div className="mt-5 space-y-5">
         {visiblePending.length > 0 && (
           <section>
@@ -156,9 +178,11 @@ function SalesList() {
           <Skeleton className="h-96 rounded-2xl" />
         ) : isError && !data ? (
           <LoadError message="We couldn't load your sales." onRetry={() => void refetch()} />
+        ) : isNotReady ? (
+          <LoadError message="This filter is not ready yet. Try again in a few minutes." onRetry={() => void refetch()} />
         ) : receipts.length === 0 && visiblePending.length === 0 ? (
           <Card className="p-6 text-center text-muted-foreground">
-            {search ? 'No sales match this search.' : preset !== 'all' ? 'No sales on these dates.' : isMissingOnly ? 'No sale is missing a cost.' : 'Your sales will show here.'}
+            {payment !== 'all' ? (payment === 'owed' ? 'No unpaid sales here.' : 'No sales paid this way here.') : search ? 'No sales match this search.' : preset !== 'all' ? 'No sales on these dates.' : isMissingOnly ? 'No sale is missing a cost.' : 'Your sales will show here.'}
           </Card>
         ) : (
           groupByDay(receipts).map((group) => (
@@ -167,7 +191,8 @@ function SalesList() {
               <Card className="px-4">
                 <ul>
                   {group.receipts.map((receipt) => (
-                    <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={receiptLink(receipt._id)} />
+                    <ReceiptRow key={receipt._id} receipt={receipt} currency={business.currency} href={receiptLink(receipt._id)}
+                      showPaid={payment !== 'all' && payment !== 'owed'} />
                   ))}
                 </ul>
               </Card>
@@ -175,7 +200,7 @@ function SalesList() {
           ))
         )}
 
-        {data && data.total > data.limit && (
+        {data && !isNotReady && data.total > data.limit && (
           <div className="flex items-center justify-between gap-3">
             <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
             <span className="text-sm text-muted-foreground">Page {page} of {Math.ceil(data.total / data.limit)}</span>

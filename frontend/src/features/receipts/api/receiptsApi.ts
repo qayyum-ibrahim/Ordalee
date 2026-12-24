@@ -83,11 +83,21 @@ export async function getReceiptByClientIdRequest(businessId: string, clientRece
   );
 }
 
+// 'owed' is for sales that are not fully paid yet.
+export type PaymentFilter = PaymentMethod | 'owed';
+
+export interface PaymentSummary {
+  saleCount: number;
+  amountMinor: number; // Money that came in with these sales. For 'owed': still to be paid
+  debtsPaidMinor: number; // Paid the same way in the same days, for sales on credit
+}
+
 export interface ListReceiptsParams {
   from?: string;
   to?: string;
   search?: string;
   missingCost?: 1;
+  payment?: PaymentFilter;
   page?: number;
   limit?: number;
 }
@@ -97,6 +107,8 @@ export interface ListReceiptsResponse {
   total: number;
   page: number;
   limit: number;
+  // Only with a payment filter. Missing on a server from before the filter.
+  paymentSummary?: PaymentSummary;
   // Set when this is a copy saved on the device, not a live answer.
   savedAt?: string;
 }

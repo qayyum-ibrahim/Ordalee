@@ -39,7 +39,12 @@ POST   /businesses/:businessId/receipts
   of creating a duplicate. This is what makes retried offline syncs safe.
 
 GET    /businesses/:businessId/receipts
-  Query: from?, to?, search?, page?, limit?
+  Query: from?, to?, search?, page?, limit?, payment?
+  payment: cash | transfer | pos | other | owed. Voided sales are left out.
+  With payment, also returns paymentSummary { saleCount, amountMinor, debtsPaidMinor }.
+  amountMinor is the money paid on the day of the sale, or for owed, what is
+  still to be paid. debtsPaidMinor is what customers paid towards their debts
+  in the same days, with the same method.
 
 GET    /businesses/:businessId/receipts/:id
 GET    /businesses/:businessId/receipts/:id/pdf   (server-side backup copy)

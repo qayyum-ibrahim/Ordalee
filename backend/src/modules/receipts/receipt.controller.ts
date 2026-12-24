@@ -4,6 +4,7 @@ import { Response } from 'express';
 import { IReceipt, Receipt } from './models/Receipt.model';
 import { withOwed } from '../customers/services/balances';
 import { resolveCustomer } from '../customers/services/resolveCustomer';
+import { isPaymentFilter, listOwed, paidWith, summarizePaidWith } from './services/paymentFilter';
 import { getNextReceiptNumber } from './services/generateReceiptNumber';
 import { calculateLineTotal, calculateReceiptTotals } from './services/calculateReceiptTotals';
 import { sendSuccess, sendError } from '../../shared/utils/response';
@@ -123,19 +124,17 @@ export async function createReceipt(req: BusinessScopedRequest, res: Response) {
 
 export async function listReceipts(req: BusinessScopedRequest, res: Response) {
   const business = req.business!;
-  const { from, to, search, missingCost, page = '1', limit = '20' } = req.query as Record<string, string>;
+  const { from, to, search, missingCost, payment, page = '1', limit = '20' } = req.query as Record<string, string>;
 
-  const query: Record<string, unknown> = { businessId: business._id.toString() };
-  if (from || to) {
-    query.clientCreatedAt = {
-      ...(from ? { $gte: new Date(from) } : {}),
-      ...(to ? { $lte: new Date(to) } : {}),
-    };
+  if (payment !== undefined && !isPaymentFilter(payment)) {
+    return sendError(res, 'VALIDATION_ERROR', 'Choose cash, transfer, pos, other or owed.');
   }
-  if (search) {
-    const pattern = new RegExp(escapeRegex(search), 'i');
-    query.$or = [{ customerName: pattern }, { receiptNumber: pattern }];
-  }
+
+  const query: Record<string, unknown> = { businessId: business._id };
+  const dates = from || to ? { ...(from ? { $gte: new Date(from) } : {}), ...(to ? { $lte: new Date(to) } : {}) } : undefined;
+  if (dates) query.clientCreatedAt = dates;
+  const text = search ? new RegExp(escapeRegex(search), 'i') : undefined;
+  if (text) query.$or = [{ customerName: text }, { receiptNumber: text }];
 
   if (missingCost) {
     query.status = 'completed';
@@ -146,12 +145,23 @@ export async function listReceipts(req: BusinessScopedRequest, res: Response) {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
 
-  const [receipts, total] = await Promise.all([
-    Receipt.find(query).sort({ clientCreatedAt: -1 }).skip((pageNum - 1) * limitNum).limit(limitNum),
+  const skip = (pageNum - 1) * limitNum;
+
+  if (payment === 'owed') {
+    const { receipts, summary } = await listOwed(business._id, query);
+    return sendSuccess(res, {
+      receipts: receipts.slice(skip, skip + limitNum), total: receipts.length, page: pageNum, limit: limitNum, paymentSummary: summary,
+    });
+  }
+  if (payment) Object.assign(query, paidWith(payment));
+
+  const [receipts, total, paymentSummary] = await Promise.all([
+    Receipt.find(query).sort({ clientCreatedAt: -1 }).skip(skip).limit(limitNum),
     Receipt.countDocuments(query),
+    payment ? summarizePaidWith(business._id, payment, query, { dates, text }) : undefined,
   ]);
 
-  return sendSuccess(res, { receipts: await withOwed(business._id, receipts), total, page: pageNum, limit: limitNum });
+  return sendSuccess(res, { receipts: await withOwed(business._id, receipts), total, page: pageNum, limit: limitNum, paymentSummary });
 }
 
 export async function getReceipt(req: BusinessScopedRequest, res: Response) {
